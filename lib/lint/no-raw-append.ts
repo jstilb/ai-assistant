@@ -74,34 +74,45 @@ export async function checkNoRawAppend(rootDir: string = process.cwd()): Promise
   const errors: string[] = [];
   const warnings: string[] = [];
 
+  // Tracked .ts/.tsx files, read in process. This used to pipe through
+  // `xargs grep -l ... || true`, which turned a failed grep (exit 2) into an
+  // empty list: a scan that did not run looked like a clean pass.
+  let files: string[];
   try {
-    // Candidate files: tracked .ts/.tsx that mention the token at all.
-    const output = execSync(
-      `git ls-files -z -- "*.ts" "*.tsx" | xargs -0 grep -l "appendFileSync" 2>/dev/null || true`,
-      { encoding: "utf-8", cwd: rootDir, maxBuffer: 32 * 1024 * 1024 },
-    );
-
-    const files = output.split("\n").filter((f) => f.trim());
-
-    for (const relativePath of files) {
-      if (isExempt(relativePath)) continue;
-      let source: string;
-      try {
-        source = readFileSync(join(rootDir, relativePath), "utf-8");
-      } catch (err) {
-        warnings.push(`[no-raw-append] cannot read ${relativePath}: ${err}`);
-        continue;
-      }
-      for (const line of findRawAppendCalls(source)) {
-        errors.push(
-          `${relativePath}:${line}: Uses appendFileSync directly. ` +
-            `Use createAppendLog() from lib/core/AppendLog.ts instead (rotation and retention). ` +
-            `If this is not a growing log, mark it with "// lint-allow: no-raw-append — <reason>".`,
-        );
-      }
-    }
+    files = execSync('git ls-files -z -- "*.ts" "*.tsx"', {
+      encoding: "utf-8",
+      cwd: rootDir,
+      maxBuffer: 32 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+      .split("\0")
+      .filter((f) => f.trim());
   } catch (err) {
-    warnings.push(`[no-raw-append] scan failed: ${err}`);
+    // A scan that did not run is an ERROR, so run-all exits nonzero.
+    errors.push(
+      `no-raw-append: git ls-files failed, scan skipped: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return { errors, warnings };
+  }
+
+  for (const relativePath of files) {
+    if (isExempt(relativePath)) continue;
+    let source: string;
+    try {
+      source = readFileSync(join(rootDir, relativePath), "utf-8");
+    } catch (err) {
+      // A tracked file deleted in the working tree: nothing to scan, but say so.
+      warnings.push(`[no-raw-append] cannot read ${relativePath}: ${err}`);
+      continue;
+    }
+    if (!source.includes("appendFileSync")) continue;
+    for (const line of findRawAppendCalls(source)) {
+      errors.push(
+        `${relativePath}:${line}: Uses appendFileSync directly. ` +
+          `Use createAppendLog() from lib/core/AppendLog.ts instead (rotation and retention). ` +
+          `If this is not a growing log, mark it with "// lint-allow: no-raw-append — <reason>".`,
+      );
+    }
   }
 
   return { errors, warnings };

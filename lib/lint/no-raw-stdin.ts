@@ -83,11 +83,9 @@ export async function checkNoRawStdin(rootDir: string = process.cwd()): Promise<
         );
       }
     } catch (err) {
-      // grep exits 1 on no match — expected. Any other status (2 = grep error) means the scan did
-      // not run, which must not look like a clean pass.
-      if ((err as { status?: number }).status !== 1) {
-        warnings.push(`no-raw-stdin: grep failed, scan skipped: ${err instanceof Error ? err.message : String(err)}`);
-      }
+      // grepTree already maps exit 1 (no match) to "". Anything thrown means the scan did not
+      // run: an ERROR (even though hits are only warnings), so run-all does not print a clean pass.
+      errors.push(`no-raw-stdin: grep failed, scan skipped: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

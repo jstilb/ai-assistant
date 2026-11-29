@@ -21,6 +21,14 @@
  *   - join(process.env.HOME, ...)
  *   - process.env.KAYA_DIR || (followed by path join)
  *   - process.env.KAYA_HOME || (followed by path join)
+ *   - a HOME const or homedir() in a template: `${HOME}/.claude/...`,
+ *     `${homedir()}/.claude/...` (const HOME = homedir() hid the call)
+ *   - join(HOME, ".claude"...) on a HOME const
+ *   ".claude" must end there (quote, slash or line end): ".claude-BACKUP" and
+ *   ".claude-browser-home" are other directories.
+ *
+ * A grep that fails (exit 2: bad pattern, unreadable dir, grep missing) is an
+ * ERROR: the scan did not run, and a scan that did not run is not a pass.
  *
  * Usage: called by lib/lint/run-all.ts
  */
@@ -43,7 +51,25 @@ export const BANNED_PATTERNS = [
   `process\\.env\\.KAYA_DIR\\s*\\|\\|`,
   `process\\.env\\.KAYA_HOME\\s*\\|\\|`,
   `"\\/Users\\/[^"]*\\/\\.claude"`, // hardcoded absolute paths
+  // A HOME const (or homedir()) in a template: `${HOME}/.claude/x`. No `\/`: grep -E warns on it.
+  `\\$\\{(HOME|homedir\\(\\))\\}/\\.claude([/"'\`]|$)`,
+  // join on a HOME const: join(HOME, ".claude", ...) / join(HOME, ".claude/x")
+  `join\\(HOME,\\s*["'\`]\\.claude([/"'\`]|$)`,
 ];
+
+/**
+ * ScaffoldCLI's generated-CLI template strings: SOURCE CODE emitted INTO
+ * standalone scaffolded CLIs, which cannot import lib/core/KayaHome.ts. Only
+ * lines inside an emitted template (they carry an escaped `\${`) or the
+ * generated audit path ("cli-audit.jsonl") are exempt, so real generator code
+ * is still linted. Shared with no-inline-kaya-home-staged.ts.
+ */
+export function isScaffoldTemplateLine(relativePath: string, line: string): boolean {
+  return (
+    relativePath.endsWith("CreateCLI/Tools/ScaffoldCLI.ts") &&
+    (line.includes("cli-audit.jsonl") || line.includes("\\${"))
+  );
+}
 
 export async function checkNoInlineKayaHome(rootDir: string = process.cwd()): Promise<LintResult> {
   const errors: string[] = [];
@@ -89,15 +115,8 @@ export async function checkNoInlineKayaHome(rootDir: string = process.cwd()): Pr
           continue;
         }
 
-        // Exempt: ScaffoldCLI's generated-CLI template strings. The two flagged
-        // lines are SOURCE CODE emitted INTO standalone scaffolded CLIs, which
-        // are self-contained and cannot import lib/core/KayaHome.ts — a
-        // self-contained generated CLI has no way to construct its kaya-home
-        // path without matching a banned pattern. Same rationale as the file's
-        // existing appendFileSync exemption. Anchored on the generated-audit
-        // path signature ("cli-audit.jsonl") so it survives line-number drift
-        // and never exempts real code in the generator itself.
-        if (relativePath.endsWith("CreateCLI/Tools/ScaffoldCLI.ts") && line.includes("cli-audit.jsonl")) {
+        // Exempt: ScaffoldCLI's generated-CLI template strings (see isScaffoldTemplateLine).
+        if (isScaffoldTemplateLine(relativePath, line)) {
           continue;
         }
 
@@ -106,13 +125,11 @@ export async function checkNoInlineKayaHome(rootDir: string = process.cwd()): Pr
         );
       }
     } catch (err) {
-      // grep exits 1 on no match — expected. Any other status (2 = grep error) means the scan did
-      // not run, which must not look like a clean pass.
-      if ((err as { status?: number }).status !== 1) {
-        warnings.push(
-          `no-inline-kaya-home: grep failed, scan skipped: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
+      // grepTree already maps exit 1 (no match) to "". Anything thrown means the scan did not
+      // run: an ERROR, so run-all exits nonzero instead of printing a clean pass.
+      errors.push(
+        `no-inline-kaya-home: grep failed, scan skipped: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 

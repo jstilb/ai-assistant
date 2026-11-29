@@ -130,6 +130,68 @@ describe("no-cross-skill-import findViolations", () => {
     expect(findViolations(root, FILE, src)).toHaveLength(1);
   });
 
+  test("flags .sqlite, .sqlite3 and .db3 names, not other extensions", () => {
+    for (const name of ["other.sqlite", "other.sqlite3", "other.db3"]) {
+      expect(findViolations(root, FILE, `const p = "skills/Cat/Other/Data/${name}";\n`)).toHaveLength(1);
+    }
+    expect(findViolations(root, FILE, `const p = "skills/Cat/Other/Data/other.dbx";\n`)).toHaveLength(0);
+    expect(findViolations(root, FILE, `const p = "skills/Cat/Other/Data/notes.json";\n`)).toHaveLength(0);
+  });
+
+  test('flags a join call wrapped over several lines, at the line of "skills"', () => {
+    const src = [
+      "const a = 1;",
+      "const p = join(",
+      "  home,",
+      '  "skills",',
+      '  "Cat",',
+      '  "Other",',
+      '  "Data",',
+      '  "other.db",',
+      ");",
+      "",
+    ].join("\n");
+    const v = findViolations(root, FILE, src);
+    expect(v).toHaveLength(1);
+    expect(v[0]?.line).toBe(4);
+    expect(v[0]?.message).toContain('"skills", "Cat", "Other", "Data"');
+  });
+
+  test('a marker above a wrapped join\'s "skills" line clears it; the own skill passes', () => {
+    const marked = [
+      "const p = join(",
+      "  home,",
+      "  // cross-skill-allowed: test",
+      '  "skills",',
+      '  "Cat",',
+      '  "Other",',
+      '  "Data",',
+      ");",
+    ].join("\n");
+    const own = ["const p = join(", '  "skills",', '  "Cat",', '  "Self",', '  "Data",', ");"].join("\n");
+    expect(findViolations(root, FILE, marked)).toHaveLength(0);
+    expect(findViolations(root, FILE, own)).toHaveLength(0);
+  });
+
+  test("lib/ and bin/ files: a skill DB path is flagged (they own no skill)", () => {
+    const v = findViolations(root, "lib/core/Thing.ts", `const p = join(h, "skills/Cat/Other/Data/other.db");\n`);
+    expect(v).toHaveLength(1);
+    expect(v[0]?.message).toContain("(lib -> Cat/Other:");
+    const join3 = `const p = join(h, "skills", "Cat", "Other", "Data", "x.sqlite");\n`;
+    expect(findViolations(root, "bin/tool.ts", join3)).toHaveLength(1);
+    const marked = `// cross-skill-allowed: composition root\nconst p = "skills/Cat/Other/Data/other.db";\n`;
+    expect(findViolations(root, "bin/tool.ts", marked)).toHaveLength(0);
+  });
+
+  test("lib/ and bin/ files: imports are not checked; lib/lint/ and other roots are not scanned", () => {
+    expect(findViolations(root, "bin/tool.ts", `import a from "../skills/Cat/Other/Tools/Thing.ts";\n`)).toHaveLength(
+      0,
+    );
+    const dbPath = `const p = "skills/Cat/Other/Data/other.db";\n`;
+    expect(findViolations(root, "lib/lint/fixture.ts", dbPath)).toHaveLength(0);
+    expect(findViolations(root, "hooks/x.ts", dbPath)).toHaveLength(0);
+  });
+
   test("ignores files outside skills/", () => {
     expect(findViolations(root, "lib/x.ts", `import a from "../skills/Cat/Other/Tools/Thing.ts";\n`)).toHaveLength(0);
   });

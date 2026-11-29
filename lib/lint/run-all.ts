@@ -3,7 +3,9 @@
  * run-all.ts — Architecture lint entry point.
  *
  * Runs all architecture lint rules and exits non-zero if any errors are found.
- * Warnings are printed but do not cause a non-zero exit.
+ * Warnings are printed but do not cause a non-zero exit. A scan that could not
+ * run (grep or git failed) is reported by its rule as an ERROR, never a
+ * warning: a skipped scan must not print "All checks passed".
  *
  * Usage:
  *   bun lib/lint/run-all.ts

@@ -73,6 +73,27 @@ describe("checkNoInlineKayaHomeStaged", () => {
     expect(result.errors.length).toBe(0);
   });
 
+  test("staged HOME-const path (template and join) — 1 error each; .claude-BACKUP passes", async () => {
+    const file = join(repo, "home.ts");
+    writeFileSync(file, "export const x = 1;\n");
+    git(repo, "add home.ts");
+    git(repo, 'commit -q -m "baseline"');
+
+    writeFileSync(
+      file,
+      "export const x = 1;\n" +
+        "const HOME = homedir();\n" +
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: fixture text is source code
+        "export const a = `${HOME}/.claude/MEMORY/x`;\n" +
+        'export const b = join(HOME, ".claude", "skills");\n' +
+        'export const c = join(HOME, ".claude-BACKUP");\n',
+    );
+    git(repo, "add home.ts");
+
+    const result = await checkNoInlineKayaHomeStaged(repo);
+    expect(result.errors.map((e) => e.split(":").slice(0, 2).join(":"))).toEqual(["home.ts:3", "home.ts:4"]);
+  });
+
   test("no staged .ts/.tsx changes — 0 errors", async () => {
     const file = join(repo, "example.ts");
     writeFileSync(file, "export const x = 1;\n");

@@ -19,7 +19,7 @@
  */
 
 import { addedLines, readStagedTsDiff } from "./StagedDiff.ts";
-import { BANNED_PATTERNS } from "./no-inline-kaya-home.ts";
+import { BANNED_PATTERNS, isScaffoldTemplateLine } from "./no-inline-kaya-home.ts";
 
 export interface LintResult {
   errors: string[];
@@ -62,13 +62,8 @@ export async function checkNoInlineKayaHomeStaged(rootDir: string = process.cwd(
   }
 
   for (const { file, line, text: added } of addedLines(staged.diff, isExempt)) {
-    // Exempt: ScaffoldCLI's generated-CLI template strings — self-contained
-    // generated code that cannot import lib/core (see no-inline-kaya-home.ts).
-    // Anchored on the generated-audit signature so real generator code is
-    // still linted.
-    if (file.endsWith("CreateCLI/Tools/ScaffoldCLI.ts") && added.includes("cli-audit.jsonl")) {
-      continue;
-    }
+    // Exempt: ScaffoldCLI's generated-CLI template strings (see isScaffoldTemplateLine).
+    if (isScaffoldTemplateLine(file, added)) continue;
     for (const [i, pattern] of COMPILED_PATTERNS.entries()) {
       if (pattern.test(added)) {
         errors.push(

@@ -22,12 +22,16 @@
  *      specifiers whose value is not a visible literal in the same file cannot
  *      be resolved statically; those are not flagged.
  *   3. Another skill's database file (ADR-033): a path literal
- *      `skills/<Cat>/<Skill>/Data/<x>.db` anywhere on a line (quoted or in a
- *      template), or the join segments `"skills", "<Cat>", "<Skill>", "Data"`.
- *      A skill's SQLite file is read only through its owner's module. Lowercase
- *      `data` counts (macOS paths are case-insensitive). Whole-line comments are
- *      skipped: they name a path but open nothing. This is a tripwire on
- *      literals: a computed path (e.g. `join(dir, "pipeline.db")`) stays invisible.
+ *      `skills/<Cat>/<Skill>/Data/<x>.db` (also `.db3`, `.sqlite`, `.sqlite3`)
+ *      anywhere on a line (quoted or in a template), or the join segments
+ *      `"skills", "<Cat>", "<Skill>", "Data"`, also when a join call is wrapped
+ *      over several lines (one argument per line). A skill's SQLite file is read
+ *      only through its owner's module. Lowercase `data` counts (macOS paths are
+ *      case-insensitive). Whole-line comments are skipped: they name a path but
+ *      open nothing. Shape 3 also runs on lib/ and bin/ TypeScript (outside
+ *      lib/lint/): they own no skill, so every skill DB path there is another
+ *      skill's. This is a tripwire on literals: a computed path (e.g.
+ *      `join(dir, "pipeline.db")`) stays invisible.
  *
  * Modes:
  *   - checkNoCrossSkillImport(rootDir)       — full-tree scan; every unmarked
@@ -63,12 +67,19 @@ const TEMPLATE_IMPORT_RE = /import\s*\(\s*`(\.[^`$?]*)/g;
 const STATEMENT_START = /^\s*(?:import|export)\b/;
 
 // Shape 3a: a path literal to a skill's DB file, e.g. "skills/<Cat>/<Skill>/Data/x.db"
-// or `${KAYA_HOME}/skills/<Cat>/<Skill>/Data/x.db`. `data` too: macOS paths are
+// or `${KAYA_HOME}/skills/<Cat>/<Skill>/Data/x.sqlite`. `data` too: macOS paths are
 // case-insensitive, so a lowercase literal opens the same file.
-const DB_PATH_RE = /skills\/([\w-]+)\/([\w-]+)\/[Dd]ata\/[^\s"'`]*\.db\b/g;
+const DB_PATH_RE = /skills\/([\w-]+)\/([\w-]+)\/[Dd]ata\/[^\s"'`]*\.(?:db3?|sqlite3?)\b/g;
 
 // Shape 3b: join segments "skills", "<Cat>", "<Skill>", "Data" (either quote style).
+// Run over the whole file, not per line: `\s*` spans the newlines of a join call that
+// Biome wraps one argument per line.
 const DB_JOIN_RE = /["']skills["']\s*,\s*["']([\w-]+)["']\s*,\s*["']([\w-]+)["']\s*,\s*["'][Dd]ata["']/g;
+
+// Files where only shape 3 applies: lib/ and bin/ TypeScript own no skill. lib/lint/ is
+// exempt (its rules and fixtures name DB paths on purpose).
+const NON_SKILL_DB_SCAN = /^(?:lib|bin)\//;
+const NON_SKILL_DB_EXEMPT = /^lib\/lint\//;
 
 // A whole-line comment (`//`, `/*`, ` * `): it names a path but reads nothing.
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
@@ -144,9 +155,12 @@ export function findViolations(
 ): Array<{ key: string; line: number; message: string }> {
   const out: Array<{ key: string; line: number; message: string }> = [];
   const own = SKILL_FILE.exec(fileRel);
-  if (!own) return out;
-  const ownSkill = `${own[1]}/${own[2]}`;
   const lines = content.split("\n");
+  if (!own) {
+    if (!NON_SKILL_DB_SCAN.test(fileRel) || NON_SKILL_DB_EXEMPT.test(fileRel)) return out;
+    return dbViolations(fileRel, fileRel.split("/")[0] ?? fileRel, content, lines);
+  }
+  const ownSkill = `${own[1]}/${own[2]}`;
 
   // Variable names holding a relative path literal, with the line they are declared on.
   const pathConsts = new Map<string, { spec: string; line: number }>();
@@ -197,19 +211,49 @@ export function findViolations(
           `Use a static specifier (tsc and this lint can then see it) and mark with "// ${MARKER} <reason>".`,
       });
     }
+  }
+  out.push(...dbViolations(fileRel, ownSkill, content, lines));
+  return out;
+}
 
-    if (COMMENT_LINE.test(line)) continue;
-    for (const dm of [...line.matchAll(DB_PATH_RE), ...line.matchAll(DB_JOIN_RE)]) {
-      const owner = `${dm[1]}/${dm[2]}`;
-      if (owner === ownSkill || isMarked(lines, i)) continue;
-      out.push({
-        key: `${fileRel}|db|${dm[0]}`,
-        line: i + 1,
-        message:
-          `${fileRel}: reads another skill's database file (${ownSkill} -> ${owner}: ${dm[0]}). ` +
-          `Read through the owner skill's module (ADR-033) or mark with "// ${MARKER} <reason>".`,
-      });
-    }
+/**
+ * Shape 3 (ADR-033): references to another skill's DB file. `owner` is the
+ * file's own skill ("<Cat>/<Skill>"), or "lib" / "bin" for files that own none.
+ * Path literals are matched per line; join segments over the whole content (a
+ * wrapped join call spans lines) and reported at the line of `"skills"`.
+ */
+function dbViolations(
+  fileRel: string,
+  ownSkill: string,
+  content: string,
+  lines: string[],
+): Array<{ key: string; line: number; message: string }> {
+  const out: Array<{ key: string; line: number; message: string }> = [];
+  const hits: Array<{ i: number; m: RegExpMatchArray }> = [];
+  for (const [i, line] of lines.entries()) {
+    for (const m of line.matchAll(DB_PATH_RE)) hits.push({ i, m });
+  }
+  const lineStarts: number[] = [0];
+  for (let k = 0; k < content.length; k++) if (content[k] === "\n") lineStarts.push(k + 1);
+  for (const m of content.matchAll(DB_JOIN_RE)) {
+    const at = m.index ?? 0;
+    let i = 0;
+    while (i + 1 < lineStarts.length && (lineStarts[i + 1] ?? Infinity) <= at) i++;
+    hits.push({ i, m });
+  }
+  hits.sort((a, b) => a.i - b.i);
+  for (const { i, m } of hits) {
+    if (COMMENT_LINE.test(lines[i] ?? "")) continue;
+    const owner = `${m[1]}/${m[2]}`;
+    if (owner === ownSkill || isMarked(lines, i)) continue;
+    const ref = m[0].replace(/\s+/g, " ");
+    out.push({
+      key: `${fileRel}|db|${ref}`,
+      line: i + 1,
+      message:
+        `${fileRel}: reads another skill's database file (${ownSkill} -> ${owner}: ${ref}). ` +
+        `Read through the owner skill's module (ADR-033) or mark with "// ${MARKER} <reason>".`,
+    });
   }
   return out;
 }
@@ -219,7 +263,9 @@ export async function checkNoCrossSkillImport(rootDir: string = process.cwd()): 
   const warnings: string[] = [];
   let files: string[];
   try {
-    files = execSync(`git ls-files 'skills/**/*.ts'`, { encoding: "utf-8", cwd: rootDir }).split("\n").filter(Boolean);
+    files = execSync(`git ls-files 'skills/**/*.ts' 'lib/*.ts' 'bin/*.ts'`, { encoding: "utf-8", cwd: rootDir })
+      .split("\n")
+      .filter(Boolean);
   } catch (err) {
     // Fail open (the commit is not blocked) but visibly: a skipped check is not a clean pass.
     warnings.push(
@@ -247,10 +293,13 @@ export async function checkNoCrossSkillImportStaged(rootDir: string = process.cw
   const warnings: string[] = [];
   let stagedOutput: string;
   try {
-    stagedOutput = execSync(`git diff --cached --name-only --diff-filter=ACMR -- 'skills/*.ts' 'skills/**/*.ts'`, {
-      encoding: "utf-8",
-      cwd: rootDir,
-    });
+    stagedOutput = execSync(
+      `git diff --cached --name-only --diff-filter=ACMR -- 'skills/*.ts' 'skills/**/*.ts' 'lib/*.ts' 'bin/*.ts'`,
+      {
+        encoding: "utf-8",
+        cwd: rootDir,
+      },
+    );
   } catch (err) {
     // Fail open (the commit is not blocked) but visibly: a skipped check is not a clean pass.
     warnings.push(

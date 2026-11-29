@@ -25,7 +25,8 @@
  * is removed when that plan lands and the list cannot go stale.
  *
  * The core (`lintSecretsFileSources`) is pure over (path, text); the tree
- * walk in `checkNoInlineSecretsFile` is a thin shell.
+ * walk in `checkNoInlineSecretsFile` is a thin shell. A grep that fails in the
+ * shell is an ERROR: a scan that did not run is not a pass.
  *
  * Usage: called by lib/lint/run-all.ts
  */
@@ -113,7 +114,7 @@ export function lintSecretsFileSources(
 
 /** Tree shell: grep the scan roots for candidate files, read them, run the core. */
 export async function checkNoInlineSecretsFile(rootDir: string = process.cwd()): Promise<LintResult> {
-  const warnings: string[] = [];
+  const scanErrors: string[] = [];
   const paths = new Set<string>(Object.keys(HAND_OFFS).filter((p) => existsSync(join(rootDir, p))));
 
   for (const root of SCAN_ROOTS) {
@@ -125,8 +126,9 @@ export async function checkNoInlineSecretsFile(rootDir: string = process.cwd()):
         if (file) paths.add(file.replace(`${rootDir}/`, ""));
       }
     } catch (err) {
-      // grepTree returns "" on no match; anything thrown means the scan did not run.
-      warnings.push(
+      // grepTree returns "" on no match; anything thrown means the scan did not run: an ERROR,
+      // so run-all exits nonzero instead of printing a clean pass.
+      scanErrors.push(
         `no-inline-secrets-file: grep failed in ${root}/, scan skipped: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
@@ -134,5 +136,5 @@ export async function checkNoInlineSecretsFile(rootDir: string = process.cwd()):
 
   const sources = [...paths].map((path) => ({ path, text: readFileSync(join(rootDir, path), "utf-8") }));
   const result = lintSecretsFileSources(sources);
-  return { errors: result.errors, warnings: [...warnings, ...result.warnings] };
+  return { errors: [...scanErrors, ...result.errors], warnings: result.warnings };
 }
