@@ -14,6 +14,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { defaultKayaHome } from "../../../../lib/core/KayaHome.ts";
 
 export interface VoiceNotesConfig {
   /** Folders scanned for new audio files. */
@@ -41,7 +42,7 @@ const HOME = homedir();
 export const KAYA_HOME = (() => {
   const env = process.env.KAYA_HOME;
   if (env && existsSync(env)) return env;
-  return join(HOME, ".claude");
+  return defaultKayaHome();
 })();
 
 /** Stable, worktree-independent state root. */
