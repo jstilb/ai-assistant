@@ -109,8 +109,9 @@ test("checkSection takes the claim-audit section of the real Check.md, up to the
 });
 
 test("buildBrief names the commit, the row words, the post and the rules, and forbids the builder's verdict", () => {
-  const b = board([unit("U5")]);
-  const brief = buildBrief({ board: b, boardPath: "/x/endstate/SCOREBOARD.json", unit: b.units[0], commit: "abc1234def", post: "/x/out/demo-0002.json", rules: "RULES-TEXT" });
+  const u5 = unit("U5");
+  const b = board([u5]);
+  const brief = buildBrief({ board: b, boardPath: "/x/endstate/SCOREBOARD.json", unit: u5, commit: "abc1234def", post: "/x/out/demo-0002.json", rules: "RULES-TEXT" });
   expect(brief).toContain("abc1234def");
   expect(brief).toContain('"Every touch is typed"');
   expect(brief).toContain('AL:551 "tags every touch"');
@@ -118,7 +119,7 @@ test("buildBrief names the commit, the row words, the post and the rules, and fo
   expect(brief).toContain("/x/endstate/units/U5");
   expect(brief).toContain("RULES-TEXT");
   expect(brief).toContain("Do NOT use the builder's or reviewer's verdict");
-  expect(buildBrief({ board: b, boardPath: "/x/S.json", unit: b.units[0], commit: "c", post: null, rules: "R" })).toContain("No status post names this unit");
+  expect(buildBrief({ board: b, boardPath: "/x/S.json", unit: u5, commit: "c", post: null, rules: "R" })).toContain("No status post names this unit");
 });
 
 describe("decide (Check.md rules)", () => {

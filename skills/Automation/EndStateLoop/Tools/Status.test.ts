@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { type Board, localIso } from "./Board.ts";
 import { checkLinks, driverSection, feedbackFiles, findFeedbackItem, imageReminders, loadBoard, parseImage, parseKeyDrivers, parseLink, parseNumber, type StatusUpdate, unitWords } from "./Status.ts";
 
@@ -257,7 +257,9 @@ describe("key drivers", () => {
     const { dir, path } = setup("drivers-test-kind");
     writeFileSync(join(dir, "KEY-DRIVERS-1.md"), DRIVERS_MD);
     const b = JSON.parse(readFileSync(path, "utf8")) as Board;
-    b.units.push({ ...b.units[0], id: "U3", builder: "demo-unit-U3", endedAt: ago(5), kind: "test", shipped: "def456; replay tool live" });
+    const first = b.units[0];
+    if (first === undefined) throw new Error("expected the board to have a unit");
+    b.units.push({ ...first, id: "U3", builder: "demo-unit-U3", endedAt: ago(5), kind: "test", shipped: "def456; replay tool live" });
     writeFileSync(path, JSON.stringify(b));
     const d1 = driverSection(loadBoard(path), dir).items.find((x) => x.id === "D1");
     expect(d1?.shippedTotal).toBe(1);
