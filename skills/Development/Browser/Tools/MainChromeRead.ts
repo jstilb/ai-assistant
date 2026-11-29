@@ -29,6 +29,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { TextDecoder } from "node:util"; // its type takes any WHATWG label; the Bun global types only Bun.Encoding
 
 // ============================================
 // PROCESS GUARD (pure)
