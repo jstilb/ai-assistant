@@ -16,7 +16,7 @@
 import { existsSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { join } from "node:path";
-import { homedir } from "node:os";
+import { kayaHomePath } from "../../../../lib/core/KayaHome.ts";
 import { z } from "zod";
 import { createStateManager } from "../../../../lib/core/StateManager.ts";
 import { httpClient } from "../../../../lib/core/CachedHTTPClient.ts";
@@ -26,8 +26,7 @@ import { notifySync } from "../../../../lib/core/NotificationService.ts";
 // Configuration
 // ============================================================================
 
-const HOME = homedir();
-const SKILL_DIR = join(HOME, ".claude", "skills", "System", "KayaUpgrade");
+const SKILL_DIR = kayaHomePath("skills", "System", "KayaUpgrade");
 const STATE_DIR = join(SKILL_DIR, "State");
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 
@@ -425,7 +424,7 @@ export async function exploreVideo(video: YouTubeVideo): Promise<EnrichedVideo> 
     return { ...video, explored: false };
   }
 
-  const transcriptPath = join(HOME, ".claude", "lib", "core", "GetTranscript.ts");
+  const transcriptPath = kayaHomePath("lib", "core", "GetTranscript.ts");
 
   let rawOutput: string;
   try {

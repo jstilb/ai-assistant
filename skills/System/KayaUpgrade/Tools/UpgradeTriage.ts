@@ -15,7 +15,7 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { homedir } from "node:os";
+import { kayaHomePath } from "../../../../lib/core/KayaHome.ts";
 import { z } from "zod";
 import type { InferenceLevel } from "../../../../lib/core/Inference.ts";
 import { memoryStore } from "../../../../lib/core/MemoryStore.ts";
@@ -65,8 +65,7 @@ export interface YouTubeFindings {
 // Configuration
 // ============================================================================
 
-const HOME = homedir();
-const SKILL_DIR = join(HOME, ".claude", "skills", "System", "KayaUpgrade");
+const SKILL_DIR = kayaHomePath("skills", "System", "KayaUpgrade");
 const STATE_DIR = join(SKILL_DIR, "State");
 
 const args = process.argv.slice(2);
@@ -419,7 +418,7 @@ async function triageFindings(
   }
 
   // Write findings to a temp file so the subagent can read them (avoids shell escaping issues)
-  const KAYA_HOME = join(HOME, ".claude");
+  const KAYA_HOME = kayaHomePath();
   const tmpFindingsPath = join(STATE_DIR, "_triage-input.md");
   const { writeFileSync: writeTmp, unlinkSync } = await import("node:fs");
   writeTmp(tmpFindingsPath, `# Upgrade Findings for Triage\n\n${findingsBlock}${dedupBlock}`);

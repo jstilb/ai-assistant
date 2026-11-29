@@ -24,7 +24,7 @@
 import { execSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { homedir } from "node:os";
+import { kayaHomePath } from "../../../../lib/core/KayaHome.ts";
 import { z } from "zod";
 import { loadSkillConfig } from "../../../../lib/core/LoadSkillConfig.ts";
 import { createStateManager } from "../../../../lib/core/StateManager.ts";
@@ -75,8 +75,7 @@ interface NewVideo {
 }
 
 // Config
-const HOME = homedir();
-const SKILL_DIR = join(HOME, ".claude", "skills", "System", "KayaUpgrade");
+const SKILL_DIR = kayaHomePath("skills", "System", "KayaUpgrade");
 const STATE_DIR = join(SKILL_DIR, "State");
 const STATE_FILE = join(STATE_DIR, "youtube-videos.json");
 const CHANNELS_FILE = "youtube-channels.json";
@@ -264,7 +263,7 @@ export function filterNewVideos(channel: YouTubeChannel, videos: VideoInfo[], st
  */
 function extractTranscript(videoUrl: string): string | null {
   try {
-    const transcriptTool = join(HOME, ".claude", "skills", "CORE", "Tools", "GetTranscript.ts");
+    const transcriptTool = kayaHomePath("skills", "CORE", "Tools", "GetTranscript.ts");
 
     if (!existsSync(transcriptTool)) {
       console.warn("⚠️ GetTranscript.ts not found, skipping transcript extraction");

@@ -26,7 +26,7 @@
 
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { homedir } from "node:os";
+import { kayaHomePath } from "../../../../lib/core/KayaHome.ts";
 import { z } from "zod";
 import { httpClient } from "../../../../lib/core/CachedHTTPClient.ts";
 import { createStateManager } from "../../../../lib/core/StateManager.ts";
@@ -86,8 +86,7 @@ interface State {
 }
 
 // Config
-const HOME = homedir();
-const SKILL_DIR = join(HOME, ".claude", "skills", "System", "KayaUpgrade");
+const SKILL_DIR = kayaHomePath("skills", "System", "KayaUpgrade");
 const STATE_DIR = join(SKILL_DIR, "State");
 const STATE_FILE = join(STATE_DIR, "last-check.json");
 // sources.json ships with the skill: resolve it next to this module, not under the home dir.
@@ -880,7 +879,7 @@ function generateNarrative(updates: Update[]): string {
 
 function countSkills(): number {
   try {
-    const skillsDir = join(HOME, ".claude", "skills");
+    const skillsDir = kayaHomePath("skills");
     const entries = readdirSync(skillsDir);
     return entries.filter((entry: string) => {
       try {
