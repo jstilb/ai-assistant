@@ -102,17 +102,17 @@ function section(text: string, name: string): string {
 }
 
 export function parseAgents(raw: string): AgentsInfo {
-  const stamp = raw.match(STAMP_RE);
+  const version = raw.match(STAMP_RE)?.[1];
   const visible = stripComments(raw);
   const status = visible.match(/^Status:\s*([A-Za-z]+)/m);
   const bet = section(raw, "Current bet").match(/Written:\s*(\d{4}-\d{2}-\d{2})/);
   const chain = visible.match(/Chain:\s*`?([A-Za-z0-9][A-Za-z0-9-]*-)N\b/);
   return {
-    version: stamp ? Number(stamp[1]) : null,
-    status: status ? status[1].toLowerCase() : null,
-    betDate: bet ? bet[1] : null,
+    version: version !== undefined ? Number(version) : null,
+    status: status?.[1]?.toLowerCase() ?? null,
+    betDate: bet?.[1] ?? null,
     tokens: Math.ceil(raw.length / 4),
-    chain: chain ? chain[1] : null,
+    chain: chain?.[1] ?? null,
   };
 }
 
@@ -155,21 +155,21 @@ export function findLastWork(dir: string, chain: string | null, handoffsDir: str
     }
   }
   dates.sort();
-  return { date: dates.length > 0 ? dates[dates.length - 1] : null, pausedHandoff };
+  return { date: dates[dates.length - 1] ?? null, pausedHandoff };
 }
 
 function parseItems(sectionText: string): FeedbackItem[] {
   const items: FeedbackItem[] = [];
   const blocks = sectionText.split(/^(?=###\s+F-\d+)/m).filter((b) => /^###\s+F-\d+/.test(b));
   for (const block of blocks) {
-    const id = block.match(/^###\s+(F-\d+)/);
-    if (!id) continue;
-    const date = block.split("\n")[0].match(/\d{4}-\d{2}-\d{2}/);
+    const id = block.match(/^###\s+(F-\d+)/)?.[1];
+    if (id === undefined) continue;
+    const date = (block.split("\n")[0] ?? "").match(/\d{4}-\d{2}-\d{2}/);
     const outcome = block.match(/\*\*Outcome:\*\*[ \t]*(\S[^\n]*)?/);
     const outcomeText = outcome?.[1]?.trim() ?? "";
     items.push({
-      id: id[1],
-      date: date ? date[0] : null,
+      id,
+      date: date?.[0] ?? null,
       hasOutcome: outcomeText.length > 0 && !outcomeText.startsWith("<"),
     });
   }
@@ -278,7 +278,8 @@ export function formatLine(p: ProjectReport, now: Date = new Date()): string {
       .map((i) => i.date)
       .filter((d): d is string => d !== null)
       .sort();
-    const oldest = dated.length > 0 ? ` (oldest ${daysSince(dated[0], now)} d)` : "";
+    const first = dated[0];
+    const oldest = first !== undefined ? ` (oldest ${daysSince(first, now)} d)` : "";
     const outcomes = p.feedback.decided.filter((i) => i.hasOutcome).length;
     parts.push(`open ${open.length}${oldest}`, `decided ${p.feedback.decided.length} (outcome ${outcomes})`);
   }
