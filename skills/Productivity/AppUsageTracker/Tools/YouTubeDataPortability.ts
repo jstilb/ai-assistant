@@ -44,6 +44,7 @@
  */
 
 import { homedir } from "node:os";
+import { defaultKayaHome } from "../../../../lib/core/KayaHome.ts";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type OAuthClient, loadGoogleOAuthClient } from "../../../../lib/core/GoogleOAuth.ts";
@@ -55,7 +56,7 @@ const HOME = process.env.HOME ?? homedir();
 // Same project where Data Portability API is enabled. Avoids forcing Jm to
 // create a second Desktop OAuth client.
 export const GCALCLI_CLIENT_SECRET_PATH = `${HOME}/.local/share/gcalcli/oauth/client_secret.json`;
-export const DPA_INBOX = `${HOME}/.claude/MEMORY/AppUsage/youtube-takeout-inbox`;
+export const DPA_INBOX = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-inbox`;
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const DPA_BASE = "https://dataportability.googleapis.com/v1";

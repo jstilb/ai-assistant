@@ -27,13 +27,14 @@
  */
 
 import { homedir } from "node:os";
+import { defaultKayaHome } from "../../../../lib/core/KayaHome.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CONFIG } from "../Config.ts";
 import { Db } from "./Db.ts";
 
 const HOME = process.env.HOME ?? homedir();
-const DEFAULT_STATE_PATH = `${HOME}/.claude/MEMORY/AppUsage/calibration/rounds.json`;
+const DEFAULT_STATE_PATH = `${defaultKayaHome()}/MEMORY/AppUsage/calibration/rounds.json`;
 const DEFAULT_SHEET_DIR = `${HOME}/Desktop/obsidian/POS/Reviews/YouTube Calibration`;
 
 const CONF_CONFIDENT = 0.75; // >= → "confident" strata; < → borderline

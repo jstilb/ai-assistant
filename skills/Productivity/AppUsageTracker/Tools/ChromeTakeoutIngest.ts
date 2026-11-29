@@ -22,14 +22,13 @@
  * extracting zips on demand (same youtube-takeout-extracted/ scratch dir).
  */
 
-import { homedir } from "node:os";
+import { defaultKayaHome } from "../../../../lib/core/KayaHome.ts";
 import { type Stats, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Db, logFailure } from "./Db.ts";
 
-const HOME = process.env.HOME ?? homedir();
-export const TAKEOUT_INBOX = `${HOME}/.claude/MEMORY/AppUsage/youtube-takeout-inbox`;
-export const TAKEOUT_EXTRACTED = `${HOME}/.claude/MEMORY/AppUsage/youtube-takeout-extracted`;
+export const TAKEOUT_INBOX = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-inbox`;
+export const TAKEOUT_EXTRACTED = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-extracted`;
 
 interface TakeoutHistoryEntry {
   url?: unknown;

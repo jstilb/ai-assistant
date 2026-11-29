@@ -75,11 +75,10 @@ export interface AppUsageConfig {
   localTimezone: string;
 }
 
-import { homedir } from "node:os";
-const HOME = process.env.HOME ?? homedir();
+import { defaultKayaHome } from "../../../lib/core/KayaHome.ts";
 
 export const CONFIG: AppUsageConfig = {
-  dbPath: `${HOME}/.claude/MEMORY/AppUsage/events.db`,
+  dbPath: `${defaultKayaHome()}/MEMORY/AppUsage/events.db`,
 
   devices: [
     { name: "mac", baseUrl: "http://localhost:5600" },

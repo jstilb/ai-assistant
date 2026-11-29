@@ -32,14 +32,13 @@
  * minutes by intersecting these opens with aw-watcher YouTube session times.
  */
 
-import { homedir } from "node:os";
+import { defaultKayaHome } from "../../../../lib/core/KayaHome.ts";
 import { type Stats, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Db, logFailure } from "./Db.ts";
 
-const HOME = process.env.HOME ?? homedir();
-export const YOUTUBE_INBOX = `${HOME}/.claude/MEMORY/AppUsage/youtube-takeout-inbox`;
-export const YOUTUBE_EXTRACTED = `${HOME}/.claude/MEMORY/AppUsage/youtube-takeout-extracted`;
+export const YOUTUBE_INBOX = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-inbox`;
+export const YOUTUBE_EXTRACTED = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-extracted`;
 
 interface TakeoutEntry {
   header?: string;
