@@ -23,6 +23,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { homedir, userInfo } from "node:os";
+import { defaultKayaHome } from "./lib/core/KayaHome.ts";
 import * as readline from "node:readline";
 import { execSync } from "node:child_process";
 
@@ -43,7 +44,7 @@ const c = colors;
 
 // Paths
 const HOME = homedir();
-const CLAUDE_DIR = join(HOME, ".claude");
+const CLAUDE_DIR = defaultKayaHome();
 const BACKUP_DIR = join(HOME, ".claude-BACKUP");
 // Shell detection for bash/zsh support
 const SHELL = process.env.SHELL || "/bin/zsh";
