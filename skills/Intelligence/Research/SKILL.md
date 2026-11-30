@@ -116,3 +116,15 @@ See `Examples/` for sample outputs:
 - This ties research artifacts to the work item for learning and context
 
 **History (permanent):** `~/.claude/History/research/YYYY-MM/YYYY-MM-DD_[topic]/`
+
+## Gotchas moved from memory (2026-11-29)
+
+### feedback_research_agent_cites_verbatim_but_misattached (memory file feedback_research_agent_cites_verbatim_but_misattached.md)
+
+*Research subagents' quotes pass a verbatim page check (~98%) but some are attached to the wrong claim; screen cue-quote support, not only quote existence*
+
+In the form-doc E5 rubric (2026-11-18, 4 Sonnet research agents, 285 quotes), a curl + text-match check found 279 quotes verbatim on their pages, yet a support review found 8 cue-quote mismatches in 52 faults (for example "You should hear a thud and not a slap" cited for "bent arm at contact"; a thumb-grip quote cited for "reaching"). Agents also wrote non-visible cues ("most serving errors come from poor tosses") and misread one fault name.
+
+**Why:** a verbatim check proves the quote exists, not that it supports the claim; an examiner draw of citations checks only existence, so the mismatch survives every automatic gate.
+
+**How to apply:** for any cited deliverable from research agents: (1) curl each page and replace each quote with the exact page span (WebFetch text is a model summary; headings are lost); (2) run a word-overlap screen of claim vs quote and hand-read the flagged pairs plus every high-priority item; (3) find replacements by grepping the cached pages before new searches. Related: [[feedback_lenient_first_reader_needs_strict_second]], [[feedback_simulated_learner_grounded_quotes]].
