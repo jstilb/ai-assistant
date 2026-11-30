@@ -43,13 +43,14 @@
  * STANDALONE_REACHABILITY_PROBES below — run by the CLI on every sentinel
  * pass, independent of any artifact file. See that constant's doc.
  *
- * VaultContext.md (lives outside the repo, under ~/Desktop/obsidian/) and
- * CONTEXT-ROUTING.md are deliberately NOT run through this classification:
+ * VaultContext.md (lives outside the repo, under ~/Desktop/obsidian/) is
+ * deliberately NOT run through this classification:
  * Slice A2's artifact-freshness.json registry explicitly scoped itself to
  * context/MasterContext.md + USER/TELOS/*.md + the 4 digests and did not
- * classify these two. Reclassifying them here would be re-litigating an A2
- * scoping decision without review, so they keep the original
- * freshnessThresholdDays check, unchanged. Flagged as a residual gap in the
+ * classify it. Reclassifying it here would be re-litigating an A2
+ * scoping decision without review, so it keeps the original
+ * freshnessThresholdDays check, unchanged. (CONTEXT-ROUTING.md, the second
+ * legacy artifact, was deleted 2026-11-29: context audit, decision 3.) Flagged as a residual gap in the
  * A3 report rather than silently resolved.
  *
  * Never exits 0 on degraded runs (ISC-6, per Kaya principle:
@@ -74,7 +75,7 @@
  *   bun FreshnessGuard.ts --dry-run                                # Check but skip the alert
  *   bun FreshnessGuard.ts --threshold-days 1                       # Override legacy-artifact threshold
  *   bun FreshnessGuard.ts --repo-root <path>                       # Point context/USER-TELOS/config discovery at a different tree (e.g. the live tree from a worktree session)
- *   bun FreshnessGuard.ts --vault-context <path> --digests-dir <dir> --context-routing <path> --threshold-days <N> --dry-run
+ *   bun FreshnessGuard.ts --vault-context <path> --digests-dir <dir> --threshold-days <N> --dry-run
  *
  * Environment variables:
  *   FRESHNESS_THRESHOLD_DAYS=<N>   Override legacy-artifact threshold (default 7)
@@ -146,9 +147,9 @@ export interface FreshnessResult {
   /**
    * Per-artifact classification detail for every artifact checked through
    * Slice A2's FreshnessClassifier (the 4 digests + everything discovered
-   * under context/*.md and USER/TELOS/*.md) — NOT the two legacy artifacts
-   * (VaultContext.md, CONTEXT-ROUTING.md), which stay on the plain
-   * threshold check and are reported only via staleFiles/checkedFiles.
+   * under context/*.md and USER/TELOS/*.md) — NOT the legacy artifact
+   * VaultContext.md, which stays on the plain threshold check and is
+   * reported only via staleFiles/checkedFiles.
    */
   classified: ClassifiedArtifactCheck[];
   /**
@@ -188,7 +189,6 @@ const DEFAULT_VAULT_CONTEXT = join(process.env.HOME || "", "Desktop", "obsidian"
 // FreshnessClassifier.ts main() already uses (memPathUnder) for the same
 // digests directory.
 const DEFAULT_DIGESTS_DIR = memPath("AUTOINFO", "digests");
-const DEFAULT_CONTEXT_ROUTING_PATH = join(KAYA_HOME, "CONTEXT-ROUTING.md");
 const DEFAULT_ARCHIVE_PATH = memPath("QUEUES", "archive", "approved-work-archive.jsonl");
 const DIGEST_NAMES = ["skill-capabilities", "active-projects-goals", "recent-completions", "vault-folder-map"];
 
@@ -435,7 +435,7 @@ function contentStaleReason(absolutePath: string): string | null {
     return "empty snapshot — frontmatter entries_count: 0 (the writer ran but gathered nothing; mtime is not freshness)";
   }
   if (a.emptyTemplate) {
-    return `empty template — ${a.placeholderLines} of ${a.bodyLines} body lines are unfilled [placeholders] (fill it in, or delete it and its CONTEXT-ROUTING row)`;
+    return `empty template — ${a.placeholderLines} of ${a.bodyLines} body lines are unfilled [placeholders] (fill it in, or delete it)`;
   }
   return null;
 }
@@ -636,13 +636,12 @@ function buildSkillFaithfulnessPairs(skillsDir: string, digestEntries: readonly 
 /**
  * Check whether every A2-classified artifact (the 4 digests + everything
  * discovered under context/*.md and USER/TELOS/*.md) is fresh per its own
- * declared class, plus the two legacy artifacts (VaultContext.md,
- * CONTEXT-ROUTING.md) against the plain day threshold.
+ * declared class, plus the legacy artifact VaultContext.md against the
+ * plain day threshold.
  *
  * @param opts.vaultContextPath - Path to VaultContext.md (legacy threshold check)
  * @param opts.digestsDir - Directory containing digest JSON files
- * @param opts.contextRoutingPath - Path to CONTEXT-ROUTING.md (legacy threshold check; testability override)
- * @param opts.freshnessThresholdDays - Max age in days for the two legacy artifacts
+ * @param opts.freshnessThresholdDays - Max age in days for the legacy artifact (VaultContext.md)
  * @param opts.archivePath - Path to the approved-work archive jsonl (content-lag check; testability override)
  * @param opts.repoRoot - Root to discover context/*.md, USER/TELOS/*.md, and the
  *   InformationManager config dir from. Defaults to this module's own repo
@@ -668,7 +667,6 @@ function buildSkillFaithfulnessPairs(skillsDir: string, digestEntries: readonly 
 export async function checkFreshness(opts: {
   vaultContextPath?: string;
   digestsDir?: string;
-  contextRoutingPath?: string;
   freshnessThresholdDays?: number;
   archivePath?: string;
   repoRoot?: string;
@@ -680,10 +678,9 @@ export async function checkFreshness(opts: {
 }): Promise<FreshnessResult> {
   const vaultContextPath = opts.vaultContextPath ?? DEFAULT_VAULT_CONTEXT;
   const digestsDir = opts.digestsDir ?? DEFAULT_DIGESTS_DIR;
-  const contextRoutingPath = opts.contextRoutingPath ?? DEFAULT_CONTEXT_ROUTING_PATH;
   const repoRoot = opts.repoRoot ?? findRepoRoot();
 
-  // Threshold for the two legacy (non-A2-classified) artifacts only:
+  // Threshold for the legacy (non-A2-classified) artifact only:
   // opts → env var → default 7 days.
   const thresholdDays =
     opts.freshnessThresholdDays ??
@@ -694,12 +691,11 @@ export async function checkFreshness(opts: {
 
   const staleFiles: string[] = [];
 
-  // ---- Legacy artifacts: VaultContext.md + CONTEXT-ROUTING.md ----
+  // ---- Legacy artifact: VaultContext.md ----
   // NOT run through A2 classification — Slice A2's artifact-freshness.json
-  // registry deliberately did not declare these two (VaultContext.md lives
-  // outside the repo; CONTEXT-ROUTING.md is a generated index over the
-  // classified artifacts). See module doc comment for the residual-gap note.
-  const legacyPaths = [vaultContextPath, contextRoutingPath];
+  // registry deliberately did not declare it (VaultContext.md lives outside
+  // the repo). See module doc comment for the residual-gap note.
+  const legacyPaths = [vaultContextPath];
   for (const filePath of legacyPaths) {
     if (!existsSync(filePath)) {
       staleFiles.push(filePath);
@@ -844,7 +840,7 @@ export async function checkFreshness(opts: {
     );
   }
 
-  const checkedFiles = [vaultContextPath, contextRoutingPath, ...classified.map((c) => c.absolutePath)];
+  const checkedFiles = [vaultContextPath, ...classified.map((c) => c.absolutePath)];
 
   return {
     stale: staleFiles.length > 0,
@@ -908,10 +904,6 @@ if (import.meta.main) {
   const ddIdx = args.indexOf("--digests-dir");
   const digestsDir = ddIdx >= 0 ? args[ddIdx + 1] : undefined;
 
-  // Parse --context-routing
-  const crIdx = args.indexOf("--context-routing");
-  const contextRoutingPath = crIdx >= 0 ? args[crIdx + 1] : undefined;
-
   // Parse --threshold-days
   const tdIdx = args.indexOf("--threshold-days");
   const freshnessThresholdDays = tdIdx >= 0 ? parseFloat(args[tdIdx + 1] ?? "") : undefined;
@@ -924,7 +916,6 @@ if (import.meta.main) {
     const result = await checkFreshness({
       vaultContextPath,
       digestsDir,
-      contextRoutingPath,
       freshnessThresholdDays,
       repoRoot,
       standaloneProbes: STANDALONE_REACHABILITY_PROBES,

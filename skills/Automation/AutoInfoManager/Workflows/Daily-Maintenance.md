@@ -31,12 +31,7 @@ skip this, digests rot silently.)
 ## 4. Vault map
 Run: bun ~/.claude/skills/Productivity/InformationManager/Tools/VaultContextBuilder.ts --write
 
-## 5. Context routing table
-Run: bun ~/.claude/skills/Productivity/InformationManager/Tools/GenerateContextRouting.ts
-(Zero-inference filesystem I/O, cheap. FreshnessGuard's sentinel watches CONTEXT-ROUTING.md's
-mtime — skip this and the sentinel pages.)
-
-## 6. Report (proof-of-life — never skip)
+## 5. Report (proof-of-life — never skip)
 Write a short markdown report to ~/.claude/MEMORY/AUTOINFO/daily/<YYYY-MM-DD>.md
 (create the directory if missing). A few honest lines: what you processed and routed,
 what you skipped and why, what failed. If a step failed, SAY SO in the report — the

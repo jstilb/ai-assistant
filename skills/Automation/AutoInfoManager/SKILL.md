@@ -19,7 +19,7 @@ plan: `plans/staged-squishing-wand.md`.
 | Job | Schedule | Mode | What it does |
 |-----|----------|------|--------------|
 | `daily-upkeep` | 04:30 daily | agent (`claude -p`) | Executes `Workflows/Daily-Maintenance.md`: scratchpad organize → inbox triage → context digests → vault map → context routing table → dated report |
-| `context-freshness-sentinel` | 07:00 daily | direct (`bun`) | Runs `Tools/FreshnessGuard.ts`: checks mtimes of VaultContext.md + the 4 context digests + CONTEXT-ROUTING.md against a 7d threshold; on stale → AlertGate page (key `freshness-guard`) + exit 1 |
+| `context-freshness-sentinel` | 07:00 daily | direct (`bun`) | Runs `Tools/FreshnessGuard.ts`: checks mtimes of VaultContext.md + the 4 context digests against a 7d threshold; on stale → AlertGate page (key `freshness-guard`) + exit 1 |
 
 Manifests: `MEMORY/daemon/cron/manifests/{daily-upkeep,context-freshness-sentinel}.yaml`
 (installed in launchd as `com.kaya.cron.<id>` via `bin/migrate-crons-to-launchd.ts`).
