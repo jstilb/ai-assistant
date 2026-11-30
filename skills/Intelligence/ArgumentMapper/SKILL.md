@@ -183,3 +183,18 @@ This skill wraps the standalone application at `~/Desktop/projects/argumentmappe
 ## Voice Notification
 
 After completing operations, notify with results summary.
+
+## Gotchas moved from memory (2026-11-29)
+
+### Spend discipline (memory file project_argumentmapper_ownership_lineage_phase_b.md, lines 88-97)
+
+Spend discipline: the paid verbs escalate to Bright Data Web Unlocker (metered) —
+always `export ARGUMENTMAPPER_DISABLE_PAID_SEARCH=1` unless Jm approved spend.
+Measured 07-31 at `--depth quick`: `search` 3 calls, `map` 1, `track` 4, but
+**`verify` costs ~2–3 searches PER CLAIM** — a 14-claim profile and even a
+4-claim slice each blew a 12-call ceiling, burning 24 credits before I measured
+it. Budget `verify` at ≥3×claims or slice the profile to 1–2 claims.
+GLEIF/EDGAR/Wikidata are free and keyless. **OpenFEC `DEMO_KEY` allows only 10
+requests per window** (measured) — one retry-amplified failure burns 40%;
+`loadFecApiKey()` auto-picks up `FEC_API_KEY` from `secrets.json` with no code
+change the moment Jm adds one.
