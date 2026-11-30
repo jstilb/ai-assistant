@@ -349,3 +349,33 @@ apy -b "/path/to/anki" info
 4. **Deck hierarchy:** Everything goes under `Learning::<Subject>` (see Deck Structure). Create decks via `ensure-deck` first, since nothing auto-creates, and give any new direct subject the "Learning subject" preset
 5. **Duplicates:** Search before creating with `apy list-notes`
 6. **Sync regularly:** Run `apy sync` to backup to AnkiWeb
+
+## Gotchas moved from memory (2026-11-29)
+
+### project_anki_apy_integration_gotchas (memory file project_anki_apy_integration_gotchas.md)
+
+*Anki/apy integration gotchas — apy needs Anki CLOSED, won't create decks; how to create a deck programmatically*
+
+`AnkiClient` (`skills/Life/Anki/Tools/AnkiClient.ts`) drives Anki via the `apy` CLI (`/opt/miniconda3/bin/apy`), NOT AnkiConnect. Two non-obvious facts that contradict the cooking integration map and bit live verification of the Anki card feature (2026-06-29):
+
+1. **`apy` WRITES require Anki desktop CLOSED.** With Anki running, `apy add-single` throws and reads intermittently report `Database is NA/locked!` (Anki holds the collection lock). `AnkiClient.validatePrerequisites()` uses `apy info` as a "running" check, which is misleading — for card insertion you must quit Anki first. Anki auto-saves, so a force-close (`osascript -e 'tell application "Anki" to quit'`, then `pkill -f aqt.run` if it refuses with "User canceled") is safe. Reopen with `open -a Anki`. Note: `pgrep -x Anki` misses it — the process is python running `aqt.run()`.
+
+2. **`apy` does NOT auto-create decks** — `add-single -d Cooking` throws `KeyError: 'Cooking'` if the deck is absent. Create it programmatically (Anki closed) with apy's bundled anki lib:
+   ```python
+   from anki.collection import Collection
+   c = Collection('/Users/[user]/Library/Application Support/Anki2/User 1/collection.anki2')
+   c.decks.id("Cooking")  # creates if missing; saving is automatic
+   c.close()
+   ```
+   Same lib deletes notes by tag: `c.remove_notes(c.find_notes("tag:cuisine:korean"))`.
+
+3. **`FORCE_COLOR` makes apy output unparseable — silent 0-count false-negatives.** apy is built on rich, which honors `FORCE_COLOR` (Claude Code sessions export `FORCE_COLOR=3`) over piped-stdout detection, so `execFileSync`-captured `apy list-cards`/`info` output arrives ANSI-wrapped and every AnkiClient parser matched nothing — `reviewDue()` returned 0/0/0 for EVERY deck (found 2026-08-24 while fixing the Cooking deck mismatch; launchd crons without FORCE_COLOR were unaffected). Fixed in AnkiClient via `apyEnv()` (NO_COLOR=1, FORCE_COLOR stripped) + `stripAnsi()` on parsers. Trap generalizes: any rich/click-based CLI parsed from a Claude-spawned process needs NO_COLOR. Related: [[project_terminal_env_contamination_child_sessions_20260703]].
+
+4. **Every deck lives under `Learning::` (consolidated 2026-09-24, merge 4956f7b4). Canonical write-up: `skills/Life/Anki/SKILL.md` "Deck Structure".** Jm's collection has ONE study parent `Learning`, on preset "Learning (all subjects)". Its FINAL values, set by Jm after two rounds of lowering and verified from the collection on 09-24: **3 new/day, 30 reviews/day**, gather = RANDOM NOTES, "limits start from top" ON (applyAllParentLimits), newCardsIgnoreReviewLimit OFF. Its 14 direct subject decks sit on preset "Learning subject" (1 new/day each). Jm's rulings: "they are all active"; click `Learning` once a day; "lower reviews and new cards to something more manageable, even if it seems 'too low'"; "the more important thing is to build the habit." Random gather is deliberate: the parent cap (3) is below the number of subjects (14), so gathering deck by deck would starve the alphabetically late subjects forever. The cost is that within-subject B00→B14 order is lost. Don't raise limits without Jm asking. **v3 trap:** the review limit also gates new cards, so if due reviews exceed 30, new cards stop. Fix it by turning on "new cards ignore review limit", not by raising the cap. **Old-deck reset 09-24:** 1,379 stale Data Science/Music/Cooking cards were reset to New (Cards→Reset, restore position and reset counts). Overdue went from 1,281 to 0 and the whole collection is New. Backup: `backups/collection-pre-reset-old-decks-2026-09-24.anki2`. Curriculum block sub-decks (`Learning::X::Bnn`) stay on Default. That's harmless, because the parent limits gate them. Cooking → `Learning::Cooking`, Data Science → `Learning::Data Science` (kept its own preset, new capped at 1; its 10/day review cap also starves new cards — v3 review limit gates new), music_theory + Music Intervals + Musical Notes → `Learning::Music Theory & Composition::*` (matches LifeOS rowid 4 so it resolves by default). `SKILL_DECK_OVERRIDES` was DELETED — `learningDeckFor(skill)` is now just `Learning::<skill>`; still route every deck-scoped read through it. New subject decks must be created as direct `Learning::` children AND given the "Learning subject" preset, or they get Default (5/day) and skew the balance. Pre-change copy: `Anki2/User 1/backups/collection-pre-learning-consolidation-2026-09-24.anki2`. Gotcha: `DeckManager.children(did)` returns ALL descendants, not direct children — filter on `::` depth.
+
+Live verification of card CONTENT (not just count/tags) matters: the first CuisineAnkiGenerator pass produced cards whose Back field was the section's generic intro paragraph, not the answer — fixed by `findLabeledContent` (search for the labeled "Flavor Principle/Triad" + "Aromatic Base" bullet, section then whole doc). See [[verify-links-resolve-not-just-render]] (verify the artifact actually works, not just that it renders).
+
+
+#### Index note (moved from MEMORY.md 2026-09-29)
+
+Original MEMORY.md index label, verbatim: apy: Anki CLOSED, no auto-create; FORCE_COLOR false-negative; ALL decks under `Learning` 3 new/30 rev since 09-24
