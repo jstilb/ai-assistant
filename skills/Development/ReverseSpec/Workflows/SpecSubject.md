@@ -37,9 +37,8 @@ Read in this order, taking notes keyed by `path:line`:
    (read the header docblock and every exported symbol; read bodies for anything with side
    effects), CONTEXT.md, docs/adr/*. For a hook or component: the file, its tests, its help.md.
 2. **Registration and wiring** — where the subject is invoked:
-   - skills: `Commands/<name>.md`, the category `skills/<Cat>/SKILL.md` row, `CONTEXT-MAP.md`,
-     `CONTEXT-ROUTING.md`
-   - hooks: `settings.json` (event + matcher + timeout), `hooks/README.md` registry row and any
+   - skills: `Commands/<name>.md`, the category `skills/<Cat>/SKILL.md` row, `CONTEXT-MAP.md`
+   - hooks: `settings.json` (event + matcher + timeout), `docs/system/THEHOOKSYSTEM.md` registry row and any
      flow diagram mentioning it, `hooks/lib/` if it orchestrates shared helpers
    - components: `grep -rn "from .*<Name>" --include=*.ts` for importers; `bin/` and
      `MEMORY/daemon/cron/jobs*/*.yaml` for CLI callers

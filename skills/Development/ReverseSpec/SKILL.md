@@ -68,9 +68,9 @@ domain terms from the subject's own `CONTEXT.md` when it has one.
 ```
 User: "reverse spec the SecurityValidator hook"
 → SpecSubject workflow: `Inventory.ts show hooks/SecurityValidator.hook.ts` → read hook,
-  tests, settings.json registration, hooks/README.md row, patterns.yaml → run the tests →
+  tests, settings.json registration, docs/system/THEHOOKSYSTEM.md row, patterns.yaml → run the tests →
   write docs/specs/hooks/SecurityValidator.md → `SpecLint.ts` clean → `Inventory.ts index`
-→ "Spec written: 9 features, 12 ACs (8 observed), 2 contradictions vs hooks/README.md"
+→ "Spec written: 9 features, 12 ACs (8 observed), 2 contradictions vs docs/system/THEHOOKSYSTEM.md"
 ```
 
 **Example 2: Coverage-driven batch**
