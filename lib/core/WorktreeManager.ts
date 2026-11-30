@@ -40,8 +40,21 @@
 
 import { z } from "zod";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, rmdirSync, statSync, unlinkSync, writeFileSync, readFileSync } from "node:fs";
-import { join, basename } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
+import { join, basename, dirname } from "node:path";
+import { getTaskClient } from "../interfaces/QueueTaskIntegration.ts";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { createStateManager, type StateManager } from "./StateManager.ts";
@@ -305,6 +318,169 @@ export function isHeartbeatFresh(wtPath: string, staleAfterMs: number): boolean 
 }
 
 // ============================================================================
+// Worktree integrity (2026-11-29, task t-mwdrb67s)
+// ============================================================================
+// Incident 2026-11-12: the 04:30 worktree-gc cron was killed by its 300 s timeout while
+// `git worktree remove --force` was deleting a worktree. The directory survived with 16,211
+// tracked files gone; the next gc attempts skipped it ("recently modified"), and the executor
+// would have reused it as-is and committed the deletions with `git add -A`. Three guards:
+//   1. Removal renames the directory away FIRST (atomic), then deletes the renamed copy, so a
+//      kill at any point never leaves a half-deleted tree at the worktree's own path.
+//   2. Reuse refuses a worktree that is not a git worktree root any more, or that is missing
+//      MASS_DELETION_THRESHOLD or more tracked files (assertWorktreeIntact).
+//   3. The executor's commit step refuses mass deletions the agent did not name
+//      (findUnnamedDeletions; see executor.ts captureWorktreeChanges).
+
+/** This many missing tracked files (or more) marks a worktree as damaged, not edited. */
+export const MASS_DELETION_THRESHOLD = 50;
+
+/** Prefix of the renamed-away directory a removal deletes; never reused, swept by gc. */
+export const GC_TRASH_PREFIX = ".gc-trash-";
+
+/** Thrown when a worktree is damaged (half-removed, or mass tracked deletions). */
+export class WorktreeIntegrityError extends Error {
+  constructor(
+    message: string,
+    readonly wtPath: string,
+    readonly deletedCount: number,
+  ) {
+    super(message);
+    this.name = "WorktreeIntegrityError";
+  }
+}
+
+/**
+ * Tracked files deleted in the worktree vs HEAD — staged or unstaged (porcelain X or Y = 'D').
+ * Throws if git status fails.
+ */
+export function trackedDeletions(wtPath: string): string[] {
+  const out = execFileSync("git", ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=no"], {
+    cwd: wtPath,
+    encoding: "utf-8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const deleted: string[] = [];
+  for (const rec of out.split("\0")) {
+    if (rec.length < 4) continue;
+    if (rec[0] === "D" || rec[1] === "D") deleted.push(rec.slice(3));
+  }
+  return deleted;
+}
+
+/**
+ * True when `wtPath` is itself the top of a git working tree. False when its `.git` file is
+ * gone — then every git command run there would walk UP to the enclosing repo (for
+ * ~/.claude/worktrees/... that is the live Kaya checkout), so nothing may run git in it.
+ */
+export function isWorktreeRoot(wtPath: string): boolean {
+  if (!existsSync(join(wtPath, ".git"))) return false;
+  try {
+    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: wtPath,
+      encoding: "utf-8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+    return realpathSync(top) === realpathSync(wtPath);
+  } catch {
+    // intentionally silent: not a git dir or git failed — caller treats it as not a usable root
+    return false;
+  }
+}
+
+/**
+ * Throw WorktreeIntegrityError unless `wtPath` is a usable worktree: its own git root, and
+ * fewer than MASS_DELETION_THRESHOLD tracked files missing. Never repairs anything — a
+ * damaged worktree may hold work, so the fix (restore or remove) is left to a person.
+ */
+export function assertWorktreeIntact(wtPath: string): void {
+  if (!isWorktreeRoot(wtPath)) {
+    throw new WorktreeIntegrityError(
+      `Worktree ${wtPath} is not a git worktree root (its .git is missing — likely a half-finished removal). ` +
+        `Refusing to use it; inspect it, then delete it and run \`git worktree prune\`.`,
+      wtPath,
+      -1,
+    );
+  }
+  const deleted = trackedDeletions(wtPath);
+  if (deleted.length >= MASS_DELETION_THRESHOLD) {
+    throw new WorktreeIntegrityError(
+      `Worktree ${wtPath} is missing ${deleted.length} tracked files (e.g. ${deleted.slice(0, 3).join(", ")}) — ` +
+        `likely a half-finished removal. Refusing to reuse it. Restore with \`git -C ${wtPath} checkout -- .\` ` +
+        `if the deletions are not wanted.`,
+      wtPath,
+      deleted.length,
+    );
+  }
+}
+
+/**
+ * Remove a worktree directory so a kill at ANY point leaves no half-deleted tree at `wtPath`:
+ *   1. rename wtPath -> <parent>/.gc-trash-<name>-<ts>  (atomic; wtPath is gone from here on)
+ *   2. delete the renamed copy (slow part; a kill here leaves only trash, swept by gc)
+ *   3. `git worktree prune` so git forgets the now-missing worktree
+ * `removeDir` is injectable for tests (default: recursive rmSync).
+ */
+export function retireWorktreeDir(
+  wtPath: string,
+  repoRoot: string,
+  removeDir: (dir: string) => void = defaultRemoveDir,
+): void {
+  if (existsSync(wtPath)) {
+    const trash = join(dirname(wtPath), `${GC_TRASH_PREFIX}${basename(wtPath)}-${Date.now()}`);
+    renameSync(wtPath, trash);
+    removeDir(trash);
+  }
+  try {
+    gitExec(["worktree", "prune"], repoRoot);
+  } catch (e) {
+    // prune is bookkeeping only; the directory is already gone
+    console.warn(`[WorktreeManager] git worktree prune failed in ${repoRoot}: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+function defaultRemoveDir(dir: string): void {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+/** Delete leftover `.gc-trash-*` dirs (from a removal killed mid-delete). Returns those removed. */
+export function sweepGcTrash(removeDir: (dir: string) => void = defaultRemoveDir): string[] {
+  const swept: string[] = [];
+  const root = worktreesDir();
+  if (!existsSync(root)) return swept;
+  for (const repoDir of readdirSync(root, { withFileTypes: true })) {
+    if (!repoDir.isDirectory()) continue;
+    const parent = join(root, repoDir.name);
+    for (const child of readdirSync(parent, { withFileTypes: true })) {
+      if (!child.isDirectory() || !child.name.startsWith(GC_TRASH_PREFIX)) continue;
+      const p = join(parent, child.name);
+      try {
+        removeDir(p);
+        swept.push(p);
+      } catch (e) {
+        console.warn(`[WorktreeManager] could not delete trash ${p}: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+  }
+  return swept;
+}
+
+/**
+ * Status of the LucidTasks task behind an executor branch (`executor/task-<id>`), or null when
+ * the branch is not an executor branch or the task does not exist. Reads through the
+ * TaskClient seam (lib/interfaces/QueueTaskIntegration.ts). Throws when no TaskClient is
+ * registered — gc then skips the worktree (it cannot prove the task is idle). Entry points
+ * wire it via bin/wire-queue-task-integration.ts (the gc CLI below does).
+ */
+export async function taskStatusForBranch(branch: string): Promise<string | null> {
+  const m = /^executor\/task-(t-[A-Za-z0-9-]+)$/.exec(branch);
+  if (!m?.[1]) return null;
+  const client = getTaskClient();
+  if (!client) throw new Error("no LucidTasks TaskClient registered (import bin/wire-queue-task-integration.ts)");
+  return (await client.getTaskById(m[1]))?.status ?? null;
+}
+
+// ============================================================================
 // Core Functions
 // ============================================================================
 
@@ -336,6 +512,14 @@ async function createWorktree(opts: CreateWorktreeOptions): Promise<WorktreeEntr
     branchExists = true;
   } catch {
     // Branch doesn't exist yet
+  }
+
+  // Forget registered-but-missing worktrees first: after a removal that renamed the directory
+  // away but was killed before its prune, `git worktree add` would refuse the path.
+  try {
+    gitExec(["worktree", "prune"], opts.repoRoot);
+  } catch {
+    // intentionally silent: best effort — the `git worktree add` below reports any real problem
   }
 
   // Create the worktree
@@ -455,6 +639,20 @@ export async function getOrCreateWorktree(opts: CreateWorktreeOptions): Promise<
     const existing = state.entries.find((e) => e.repoRoot === opts.repoRoot && e.branch === opts.branch);
 
     if (existing && existsSync(existing.path)) {
+      // Never hand out a damaged worktree (half-finished removal, mass tracked deletions):
+      // the caller would build on it and `git add -A` would commit the damage.
+      try {
+        assertWorktreeIntact(existing.path);
+      } catch (err) {
+        recordFailure({
+          source: "WorktreeManager.reuseRefused",
+          tier: "log",
+          error: err instanceof Error ? err.message : String(err),
+          context: { wtPath: existing.path, branch: opts.branch, createdBy: opts.createdBy },
+        });
+        throw err;
+      }
+
       if (existing.createdBy === opts.createdBy) {
         // Same owner: idempotent reuse — refresh heartbeat and return as-is
         refreshHeartbeat(existing.path);
@@ -501,7 +699,7 @@ export async function getOrCreateWorktree(opts: CreateWorktreeOptions): Promise<
 }
 
 /**
- * Remove a worktree by path. Runs `git worktree remove` and cleans up state.
+ * Remove a worktree by path (rename-then-delete via retireWorktreeDir) and clean up state.
  */
 export async function removeWorktree(wtPath: string): Promise<void> {
   const sm = getStateManager();
@@ -509,11 +707,12 @@ export async function removeWorktree(wtPath: string): Promise<void> {
   const entry = state.entries.find((e) => e.path === wtPath);
 
   if (entry) {
-    // Use git worktree remove
+    // Rename-then-delete (not `git worktree remove --force`, which deletes in place and leaves
+    // a half-deleted tree at wtPath if killed midway).
     try {
-      gitExec(["worktree", "remove", wtPath, "--force"], entry.repoRoot);
-    } catch {
-      // Directory may already be gone; that's fine
+      retireWorktreeDir(wtPath, entry.repoRoot);
+    } catch (e) {
+      console.warn(`[WorktreeManager] could not remove ${wtPath}: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -622,6 +821,10 @@ export interface GcOptions {
   staleAfterMs?: number;
   /** If true, log what would be removed but don't actually remove anything. */
   dryRun?: boolean;
+  /** Task status for a branch (null = no task). Default: taskStatusForBranch (TaskClient seam). */
+  taskStatus?: (branch: string) => string | null | Promise<string | null>;
+  /** Deletes a renamed-away worktree dir. Default: recursive rmSync. Injectable for tests. */
+  removeDir?: (dir: string) => void;
 }
 
 export interface GcResult {
@@ -639,6 +842,10 @@ export interface GcResult {
  *   (b) The working tree is clean (no uncommitted changes).
  *   (c) It is not live: no fresh heartbeat (newer than staleAfterMs) AND
  *       the filesystem mtime shows no recent activity.
+ *   (d) Its task (executor/task-<id> branches) is not in_progress, and the task DB is readable.
+ *
+ * Removal is rename-then-delete (retireWorktreeDir), so a kill mid-removal never leaves a
+ * half-deleted tree at the worktree path; leftover `.gc-trash-*` dirs are swept at the start.
  *
  * NEVER force-removes a worktree that fails any check.
  * Logs every skip + reason (no silent drops).
@@ -653,6 +860,13 @@ export async function gcWorktrees(opts: GcOptions = {}): Promise<GcResult> {
   const state = await sm.load();
 
   const result: GcResult = { removed: [], skipped: [], errors: [] };
+  const taskStatus = opts.taskStatus ?? taskStatusForBranch;
+  const removeDir = opts.removeDir ?? defaultRemoveDir;
+
+  // Finish deletes a previous run was killed in the middle of (renamed-away trash only).
+  if (!dryRun) {
+    for (const p of sweepGcTrash(removeDir)) console.log(`[gcWorktrees] deleted leftover trash ${p}`);
+  }
 
   for (const entry of state.entries) {
     const tag = `[gcWorktrees] ${entry.path}`;
@@ -665,6 +879,23 @@ export async function gcWorktrees(opts: GcOptions = {}): Promise<GcResult> {
         entries: s.entries.filter((e) => e.path !== entry.path),
       }));
       console.log(`${tag}: cleaned stale state entry (directory missing)`);
+      continue;
+    }
+
+    // (d) Task gate: never remove the worktree of a task that is in_progress — even a stranded
+    //     one (dead run, stale heartbeat): the zombie sweep resets it and the executor reuses
+    //     the worktree. If the task DB cannot be read, skip: idle cannot be proven.
+    try {
+      const status = await taskStatus(entry.branch);
+      if (status === "in_progress") {
+        result.skipped.push({ path: entry.path, reason: "task is in_progress" });
+        console.log(`${tag}: SKIP — task for "${entry.branch}" is in_progress`);
+        continue;
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      result.skipped.push({ path: entry.path, reason: `could not read task status: ${msg}` });
+      console.log(`${tag}: SKIP — could not read task status (${msg})`);
       continue;
     }
 
@@ -700,6 +931,7 @@ export async function gcWorktrees(opts: GcOptions = {}): Promise<GcResult> {
         encoding: "utf-8",
         stdio: "pipe",
         timeout: 10_000,
+        maxBuffer: 64 * 1024 * 1024, // a half-removed tree lists ~16k deletions (> 1 MB default)
       }).trim();
       isDirty = statusOut.length > 0;
     } catch (e) {
@@ -749,17 +981,13 @@ export async function gcWorktrees(opts: GcOptions = {}): Promise<GcResult> {
       continue;
     }
 
+    // Rename-then-delete: the cron timeout can kill this process at any moment; a kill must
+    // never leave a half-deleted tree at entry.path (incident 2026-11-12, see retireWorktreeDir).
     try {
-      gitExec(["worktree", "remove", entry.path, "--force"], entry.repoRoot);
+      retireWorktreeDir(entry.path, entry.repoRoot, removeDir);
     } catch (e) {
-      // If the worktree remove fails, try cleaning the directory directly
-      try {
-        const { rmSync } = await import("node:fs");
-        rmSync(entry.path, { recursive: true, force: true });
-      } catch {
-        result.errors.push(`${entry.path}: failed to remove: ${e instanceof Error ? e.message : String(e)}`);
-        continue;
-      }
+      result.errors.push(`${entry.path}: failed to remove: ${e instanceof Error ? e.message : String(e)}`);
+      continue;
     }
 
     // Optionally delete the local branch (only if safely merged)
@@ -949,6 +1177,9 @@ Examples:
 
     case "gc": {
       const staleAfterMs = values["stale-after"] ? parseInt(values["stale-after"], 10) : undefined;
+      // Wire the LucidTasks TaskClient so gc can see in_progress tasks (without it, gc skips
+      // every executor worktree rather than risk removing a live task's tree).
+      await import("../../bin/wire-queue-task-integration.ts");
       const gcResult = await gcWorktrees({ staleAfterMs, dryRun: values["dry-run"] });
       if (values.json) {
         console.log(JSON.stringify(gcResult, null, 2));

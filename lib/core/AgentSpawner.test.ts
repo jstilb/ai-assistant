@@ -36,6 +36,7 @@ import type { RawSpawnFn, RawSpawnOutcome, GetOrCreateWorktreeFn } from "./Agent
 import { MEMORY } from "./MemoryPaths.ts";
 import { removeWorktree, worktreesDir, repoSlug } from "./WorktreeManager.ts";
 import { AGENT_RUN_ENV_KEY } from "./ProcessReaper.ts";
+import { getAutoMemoryDir } from "./KayaHome.ts";
 import { defined } from "../test/defined.ts";
 
 // ============================================================================
@@ -65,6 +66,8 @@ function makeFakeSpawn(outcome: Partial<RawSpawnOutcome>): { fn: RawSpawnFn; cal
 }
 
 const NEVER_LIMITED = () => false;
+/** Isolated runs pass the live auto-memory folder inline (context audit 2026-11-29, decision 7). */
+const MEMORY_SETTINGS = (): string => JSON.stringify({ autoMemoryDirectory: getAutoMemoryDir() });
 
 // ============================================================================
 // spawnAgentSync — argument construction
@@ -90,6 +93,8 @@ describe("spawnAgentSync — argument construction", () => {
       "",
       "--output-format",
       "text",
+      "--settings",
+      MEMORY_SETTINGS(),
       "do the thing",
     ]);
   });
@@ -205,6 +210,8 @@ describe("spawnAgentSync — enforceTools (S-06 slice-3)", () => {
       "",
       "--output-format",
       "text",
+      "--settings",
+      MEMORY_SETTINGS(),
       "p",
     ]);
   });
@@ -337,6 +344,8 @@ describe("buildAgentArgs", () => {
       "",
       "--output-format",
       "text",
+      "--settings",
+      MEMORY_SETTINGS(),
       "do it",
     ]);
   });
@@ -345,6 +354,14 @@ describe("buildAgentArgs", () => {
     const args = buildAgentArgs({ ...base, guardHooks: true });
     expect(args[args.length - 3]).toBe("--settings");
     expect(args[args.length - 1]).toBe("do it");
+  });
+
+  it("guardHooks and the memory folder share one --settings object", () => {
+    const args = buildAgentArgs({ ...base, guardHooks: true });
+    expect(args.filter((a) => a === "--settings")).toHaveLength(1);
+    const parsed: unknown = JSON.parse(args[args.indexOf("--settings") + 1] ?? "");
+    expect(parsed).toMatchObject({ autoMemoryDirectory: getAutoMemoryDir() });
+    expect(parsed).toHaveProperty("hooks.PreToolUse");
   });
 
   it("kaya = no skip-permissions, no --setting-sources, no inline --settings even with guardHooks", () => {
@@ -392,13 +409,14 @@ describe("buildAgentArgs", () => {
 // ============================================================================
 
 describe("spawnAgentSync — guardHooks (S-06 slice-3)", () => {
-  it("omits --settings by default (option and env both unset)", () => {
+  it("passes only the live memory folder in --settings by default (no guard hooks)", () => {
     const { fn, calls } = makeFakeSpawn({ status: 0 });
     spawnAgentSync(
       { prompt: "p", model: "sonnet", allowedTools: "Read" },
       { spawnFn: fn, isRateLimitedFn: NEVER_LIMITED },
     );
-    expect(defined(calls[0]).args).not.toContain("--settings");
+    const args = defined(calls[0]).args;
+    expect(args[args.indexOf("--settings") + 1]).toBe(MEMORY_SETTINGS());
   });
 
   it("appends --settings <json> after --output-format text and before the prompt when guardHooks: true (on-by-option)", () => {
@@ -440,7 +458,8 @@ describe("spawnAgentSync — guardHooks (S-06 slice-3)", () => {
         { prompt: "p", model: "sonnet", allowedTools: "Read", guardHooks: false },
         { spawnFn: fn, isRateLimitedFn: NEVER_LIMITED },
       );
-      expect(defined(calls[0]).args).not.toContain("--settings");
+      const args = defined(calls[0]).args;
+      expect(args[args.indexOf("--settings") + 1]).toBe(MEMORY_SETTINGS());
     } finally {
       if (origEnv === undefined) delete process.env.KAYA_HEADLESS_GUARD_HOOKS;
       else process.env.KAYA_HEADLESS_GUARD_HOOKS = origEnv;

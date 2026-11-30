@@ -46,7 +46,7 @@ import type { ZodType } from "zod";
 import { CLAUDE_PATH, buildHardenedClaudeEnv, stripDangerousClaudeEnvKeys } from "./Inference.ts";
 import { isRateLimited, DEFAULT_THRESHOLD } from "./RateLimitGuard.ts";
 import { classifyRunEnd, type RunEnd } from "./ClaudeRunEnd.ts";
-import { getKayaHome } from "./KayaHome.ts";
+import { getKayaHome, getAutoMemoryDir } from "./KayaHome.ts";
 import { getOrCreateWorktree } from "./WorktreeManager.ts";
 import type { CreateWorktreeOptions } from "./WorktreeManager.ts";
 import { AGENT_RUN_ENV_KEY, reapAgentRun } from "./ProcessReaper.ts";
@@ -214,7 +214,12 @@ export function resolveEnforceTools(explicit: boolean | undefined, env: NodeJS.P
  * are NOT shell-expanded the way settings.json's `${KAYA_DIR}` is.
  */
 export function buildGuardHookSettings(kayaDir: string): string {
-  return JSON.stringify({
+  return JSON.stringify(guardHookSettings(kayaDir));
+}
+
+/** The settings object behind `buildGuardHookSettings`. */
+function guardHookSettings(kayaDir: string) {
+  return {
     hooks: {
       PreToolUse: [
         { matcher: "Bash", hooks: [{ type: "command", command: `${kayaDir}/hooks/SecurityValidator.hook.ts` }] },
@@ -248,7 +253,7 @@ export function buildGuardHookSettings(kayaDir: string): string {
         },
       ],
     },
-  });
+  };
 }
 
 // ============================================================================
@@ -260,7 +265,8 @@ export type AgentEffort = "low" | "medium" | "high" | "xhigh" | "max";
 /**
  * Which settings a one-shot agent loads.
  * - `isolated` (default): no user settings (`--setting-sources ""`), skip
- *   permissions, optional inline guard hooks. AgentSpawner callers.
+ *   permissions, the live auto-memory folder and optional guard hooks inline
+ *   (`--settings`). AgentSpawner callers.
  * - `kaya`: the user's settings.json supplies permissions and hooks (slash
  *   commands, CLAUDE.md). Cron agent mode. No inline guard hooks: settings.json
  *   already runs them, so they would run twice.
@@ -288,8 +294,9 @@ export interface AgentArgsOptions {
 /**
  * The `claude` argv for a one-shot agent, WITHOUT the binary. The prompt is
  * always the last arg (never stdin). No side effects; it reads only the two
- * env switches (via `resolveEnforceTools` / `resolveGuardHooks`) and, for
- * guard hooks, the Kaya home.
+ * env switches (via `resolveEnforceTools` / `resolveGuardHooks`), for
+ * isolated and readonly runs the auto-memory folder (`getAutoMemoryDir()`),
+ * and, for guard hooks, the Kaya home.
  */
 export function buildAgentArgs(o: AgentArgsOptions): string[] {
   const kind = o.settings ?? "isolated";
@@ -322,9 +329,18 @@ export function buildAgentArgs(o: AgentArgsOptions): string[] {
   }
   args.push("--output-format", "text");
 
-  if (isolated && resolveGuardHooks(o.guardHooks, process.env)) {
-    const kayaDir = getKayaHome(); // KAYA_HOME → KAYA_DIR → ~/.claude, same resolution the hooks and Integrator use
-    args.push("--settings", buildGuardHookSettings(kayaDir));
+  if (isolated) {
+    // `--setting-sources ""` also drops the user setting `autoMemoryDirectory`, so
+    // these agents loaded the old default folder ~/.claude/projects/<cwd slug>/memory
+    // (a June index). Pass the live folder inline. Verified live 2026-11-29: with the
+    // inline key a headless run loads that folder and not the default one. Context
+    // audit 2026-11-29, decision 7 (Jm: "7. A").
+    const settings = {
+      autoMemoryDirectory: getAutoMemoryDir(),
+      // KAYA_HOME → KAYA_DIR → ~/.claude, same resolution the hooks and Integrator use
+      ...(resolveGuardHooks(o.guardHooks, process.env) ? guardHookSettings(getKayaHome()) : {}),
+    };
+    args.push("--settings", JSON.stringify(settings));
   }
 
   args.push(o.prompt); // ALWAYS last — never via stdin.

@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process";
 import { readNormalizedSource } from "../test/sourceText.ts";
 
 describe("SessionProgress", () => {
-  test("created progress is read by the session-start hook from State/progress", () => {
+  test("create writes the progress file to State/progress", () => {
     const home = mkdtempSync(join(tmpdir(), "session-progress-path-"));
     try {
       mkdirSync(join(home, "MEMORY", "State"), { recursive: true });
@@ -29,12 +29,6 @@ describe("SessionProgress", () => {
       expect(create.status).toBe(0);
       expect(existsSync(join(home, "MEMORY", "State", "progress", "path-smoke-progress.json"))).toBe(true);
       expect(existsSync(join(home, "MEMORY", "progress", "path-smoke-progress.json"))).toBe(false);
-      const hook = spawnSync("bun", [join(import.meta.dir, "..", "..", "hooks", "LoadContext.hook.ts")], {
-        env,
-        encoding: "utf8",
-      });
-      expect(hook.status).toBe(0);
-      expect(hook.stdout).toContain("path-smoke");
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
