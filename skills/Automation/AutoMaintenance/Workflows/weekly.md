@@ -76,6 +76,12 @@ Runs `MemoryStore.ts consolidate --json` to archive hot entries and enforce TTL.
 
 **Metrics:** `entriesArchived`, `ttlExpired`
 
+#### Job Output Commit
+Runs `Tools/RuntimeOutputSweep.ts` (from `Workflows.ts --tier weekly-reports`): commits the job-written paths in `RUNTIME_PATHSPECS` in the main checkout, on `main` only, with `git commit --only`; no push. Never `git add -A` over the whole tree. The report gets one line with the result; a failure fails the run.
+
+#### Memory Check
+Runs `Tools/MemoryCheck.ts` (read-only) on the auto-memory folder (`getAutoMemoryDir()`): `MEMORY.md` size against the 24.4 KB load limit, index lines over 150 characters, broken index links, live files in no index, files with no commit, and memory folders below `~/.claude/projects/` that hold files. The report gets a "Memory check" section; lines that need work start with "ATTENTION".
+
 #### Weekly Report Generation
 Collects all step results and generates a markdown report with summary table.
 

@@ -34,7 +34,7 @@ To avoid rate limits, weekly and monthly workflows are staggered across multiple
 |-----|------|-----------|
 | **Sunday 8am** | `weekly-security` | Security audit, Kaya sync, privacy validation |
 | **Monday 8am** | `weekly-cleanup` | State cleanup, log rotation |
-| **Tuesday 8am** | `weekly-reports` | Memory consolidation, weekly report generation |
+| **Tuesday 8am** | `weekly-reports` | Memory consolidation, weekly report generation, commit of job output by pathspec (`Tools/RuntimeOutputSweep.ts`), memory check (`Tools/MemoryCheck.ts`) |
 
 ### Monthly Workflows (First Week Only)
 

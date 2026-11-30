@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, writeFileSync, readdirSync, readFileSync } from 
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { setupPath, getCorrectPath } from "../../../../lib/core/PathEnv.ts";
-import { getKayaHome } from "../../../../lib/core/KayaHome.ts";
+import { getKayaHome, getAutoMemoryDir } from "../../../../lib/core/KayaHome.ts";
 import { Remediator, type Finding } from "./Remediator.ts";
 import { AlertManager } from "./AlertManager.ts";
 import { HealthTracker } from "./HealthTracker.ts";
@@ -18,6 +18,8 @@ import { runIntegrityCheck, getDiskUsagePercent } from "./IntegrityChecker.ts";
 import { runSecurityAuditCheck, type SecurityFinding } from "./SecurityAuditor.ts";
 import { runDiskCleanup } from "./DiskCleaner.ts";
 import { runSkillsAudit } from "./SkillsAuditor.ts";
+import { sweepRuntimeOutput, describeSweep } from "./RuntimeOutputSweep.ts";
+import { checkMemory, memoryCheckReport } from "./MemoryCheck.ts";
 // cross-skill-allowed: AutoMaintenance Workflows is the orchestration surface that drives TechDebtTracker's auditor by design
 import { TechDebtAuditor } from "./TechDebtAuditor.ts";
 // cross-skill-allowed: AutoMaintenance Workflows is the orchestration surface that drives TechDebtTracker's promoter by design
@@ -393,6 +395,27 @@ async function runWeeklyCleanupWorkflow(): Promise<void> {
 async function runWeeklyReportsWorkflow(): Promise<void> {
   console.log(`\n=== AutoMaintenance Weekly Reports - ${today()} ===\n`);
   const t0 = Date.now();
+  // Context audit 2026-11-29, decision 6: commit job output by pathspec
+  // (RuntimeOutputSweep.ts). A failed sweep fails the run, after the report.
+  let sweepLine: string;
+  try {
+    sweepLine = describeSweep(sweepRuntimeOutput(KAYA_HOME));
+    console.log(sweepLine);
+  } catch (e) {
+    sweepLine = `Job output sweep FAILED: ${e instanceof Error ? e.message : String(e)}`;
+    console.error(`✗ ${sweepLine}`);
+    process.exitCode = 1;
+  }
+  // Context audit 2026-11-29, phase 5: weekly memory check (read-only).
+  let memorySection: string;
+  try {
+    memorySection = memoryCheckReport(
+      checkMemory({ memoryDir: getAutoMemoryDir(), projectsDir: join(KAYA_HOME, "projects") }),
+    );
+  } catch (e) {
+    memorySection = `## Memory check\n\n- ATTENTION: the check failed: ${e instanceof Error ? e.message : String(e)}\n`;
+  }
+  console.log(memorySection);
   const dailyDir = join(MAINTENANCE_DIR, "daily");
   if (!existsSync(dailyDir)) {
     console.log("⚠ No daily reports found");
@@ -405,7 +428,7 @@ async function runWeeklyReportsWorkflow(): Promise<void> {
   ensureDir(join(MAINTENANCE_DIR, "weekly"));
   writeFileSync(
     join(MAINTENANCE_DIR, "weekly", `${today()}-reports.md`),
-    `# Weekly Reports — ${today()}\n\nAggregated ${reports.length} daily reports.\n`,
+    `# Weekly Reports — ${today()}\n\nAggregated ${reports.length} daily reports.\n\n${sweepLine}\n\n${memorySection}`,
     "utf-8",
   );
   const state = await loadHealthState();
@@ -417,7 +440,7 @@ async function runWeeklyReportsWorkflow(): Promise<void> {
     source: "AutoMaintenance/Workflows",
     type: "insight",
     title: "Maintenance weekly-reports complete",
-    content: `Aggregated ${reports.length} daily reports`,
+    content: `Aggregated ${reports.length} daily reports. ${sweepLine}`,
     tags: ["maintenance", "weekly-reports"],
     metadata: { tier: "weekly-reports", durationMs: Date.now() - t0, reportCount: reports.length },
   });
