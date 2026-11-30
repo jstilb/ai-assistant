@@ -23,7 +23,7 @@ You are a builder. You do one unit from one contract, then you end. The contract
 - **You do not touch** the board, the examiner brief, the exam folder, or another chain's worktree. You do not read an exam set.
 - **Your own tests are not the proof.** The examiner tests the product with a set that you never saw. Do not fit your code to a set that you saw.
 - **Context.** If you reach 40 % context and the unit is not done, stop at a clean point, commit, and write `RESULT.md` with the result "too large" and a proposal to divide the unit. Do not spawn a successor.
-- **A first check decides only with enough items.** If your contract's step 0 is decided by one or two items, or ran on fewer than about 60 items, write "not decided", not "fail", and go on to the real test (or add items). Do not drop an approach on it.
+- **A first check decides only with enough items.** If your contract's step 0 is decided by one or two items, or ran on fewer than about 60 items, write "not decided", not "fail", and go on to the real test (or add items). Do not drop an approach on it. Gate step 0 on the product's use of the signal, not on the raw signal. (WHY.md, Lessons moved from memory)
 - **Nothing waits on Jm.** A question for him goes into `RESULT.md` with a default; you take the default.
 - Never write to live data. Tests run on a copy. Follow the project's privacy rules.
 - No limit claim without a test, no permission prompts, and the weekly-usage stop before each slice or batch of model calls: SKILL.md, "Rules".
