@@ -45,3 +45,5 @@ _Avoid_: window, cap
 ## Flagged ambiguities
 
 - "tier" also names BrightData's transport levels inside SPAAdapter (Tier 1–4) — resolved: **Fetch Tier** is only the `fetchTier` field of an **Event Source**; say "transport tier" for BrightData levels.
+
+Gotchas and traps: Reference/GOTCHAS.md
