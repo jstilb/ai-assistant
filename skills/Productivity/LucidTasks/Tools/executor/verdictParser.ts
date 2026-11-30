@@ -14,6 +14,7 @@
  *   - `deliverables` the main files Jm should open first (repo-relative or absolute).
  *   - `check`        one command or step Jm can run to see it works.
  *   - `forJm`        items that need Jm's decision or action (each becomes a task for Jm).
+ *   - `deletes`      paths/folders deliberately deleted (only needed for large deletions).
  * `artifacts` (legacy) is a list of external files the agent wrote (e.g. an Obsidian note).
  * Repo code changes live on the executor's worktree branch and are captured by the executor
  * itself, so the agent does not have to report them here.
@@ -43,6 +44,9 @@ interface ExecutorVerdict {
   check?: string;
   /** Items that need Jm's decision or action. Always an array; [] if none. */
   forJm: string[];
+  /** Paths/folders the agent deleted on purpose (lets a large deletion through the commit
+   *  guard in captureWorktreeChanges). Always an array; [] if none. */
+  deletes: string[];
   /** How many items the caps removed (0 = nothing lost). The caller logs a non-zero count. */
   dropped: { deliverables: number; forJm: number };
 }
@@ -135,6 +139,7 @@ export function parseVerdict(stdout: string): ExecutorVerdict | null {
     deliverables: deliverables.slice(0, MAX_DELIVERABLES),
     ...(check ? { check } : {}),
     forJm: forJm.slice(0, MAX_FOR_JM),
+    deletes: normalizeArtifacts(obj.deletes),
     dropped: {
       deliverables: Math.max(0, deliverables.length - MAX_DELIVERABLES),
       forJm: Math.max(0, forJm.length - MAX_FOR_JM),

@@ -57,7 +57,14 @@ import type { TaskDB } from "../TaskDB.ts";
 import { getKayaHome } from "../../../../../lib/core/KayaHome.ts";
 import { sendAlert } from "../../../../../lib/core/AlertGate.ts";
 import { isRateLimited } from "../../../../../lib/core/RateLimitGuard.ts";
-import { getOrCreateWorktree, removeWorktree } from "../../../../../lib/core/WorktreeManager.ts";
+import {
+  getOrCreateWorktree,
+  removeWorktree,
+  isWorktreeRoot,
+  trackedDeletions,
+  MASS_DELETION_THRESHOLD,
+  WorktreeIntegrityError,
+} from "../../../../../lib/core/WorktreeManager.ts";
 import { reapProcessesInDir } from "../../../../../lib/core/ProcessReaper.ts";
 import { recordFailure } from "../../../../../lib/core/FailureLog.ts";
 import { createAppendLog, type AppendLog } from "../../../../../lib/core/AppendLog.ts";
@@ -229,17 +236,97 @@ async function cleanupWorktree(wtPath: string): Promise<void> {
   }
 }
 
+/** Thrown by captureWorktreeChanges when the branch would delete too many files nobody named. */
+export class MassDeletionRefused extends Error {
+  constructor(
+    message: string,
+    readonly unnamed: string[],
+  ) {
+    super(message);
+    this.name = "MassDeletionRefused";
+  }
+}
+
+/**
+ * The deleted paths NOT covered by the agent's `deletes` list. A name covers a path when it is
+ * the path itself or a folder above it (`docs/old` covers `docs/old/a.md`). Names may be
+ * repo-relative or absolute under `wtPath`; "", "." and "/" name nothing (no blanket waiver).
+ * Pure.
+ */
+export function unnamedDeletions(deleted: string[], named: string[], wtPath = ""): string[] {
+  const prefixes = named
+    .map((n) => {
+      let v = n.trim();
+      if (wtPath && v.startsWith(`${wtPath}/`)) v = v.slice(wtPath.length + 1);
+      return v.replace(/^\.\//, "").replace(/\/+$/, "");
+    })
+    .filter((v) => v.length > 0 && v !== "." && !v.startsWith("/"));
+  return deleted.filter((d) => !prefixes.some((p) => d === p || d.startsWith(`${p}/`)));
+}
+
+/** Files deleted by commits on the branch since `headBefore`. [] when unknown or on git error. */
+function committedDeletions(wtPath: string, headBefore: string): string[] {
+  if (!headBefore) return [];
+  try {
+    return git(["diff", "--name-only", "--no-renames", "--diff-filter=D", headBefore, "HEAD"], wtPath)
+      .split("\n")
+      .map((f) => f.trim())
+      .filter((f) => f.length > 0);
+  } catch {
+    // intentionally silent: headBefore unreachable / no HEAD — only the uncommitted check applies
+    return [];
+  }
+}
+
+export interface CaptureOptions {
+  /** Paths or folders the agent says it deleted on purpose (verdict `deletes`). */
+  namedDeletions?: string[];
+  /** Refuse when this many (or more) deleted files are not named. Default MASS_DELETION_THRESHOLD. */
+  maxUnnamedDeletions?: number;
+}
+
 /**
  * Commit any changes the agent left in the worktree and report whether the branch diverged
  * from where it started (`headBefore`). Catches both agent-committed work and work the agent
  * left uncommitted. Pure-ish — touches only git in the isolated worktree.
+ *
+ * Refuses (throws, commits nothing) when:
+ *   - `wtPath` is not its own git root (WorktreeIntegrityError): with its `.git` gone, `git add -A`
+ *     would run in the ENCLOSING repo — for ~/.claude/worktrees/... that is the live checkout.
+ *   - the branch's deletions (committed since headBefore + uncommitted) include
+ *     maxUnnamedDeletions or more files the agent did not name (MassDeletionRefused) — the
+ *     signature of a half-finished worktree removal (incident 2026-11-12), not of real work.
  */
-export function captureWorktreeChanges(wtPath: string, headBefore: string, commitMessage: string): boolean {
+export function captureWorktreeChanges(
+  wtPath: string,
+  headBefore: string,
+  commitMessage: string,
+  opts: CaptureOptions = {},
+): boolean {
+  if (!isWorktreeRoot(wtPath)) {
+    throw new WorktreeIntegrityError(
+      `${wtPath} is not a git worktree root (.git missing) — refusing to commit`,
+      wtPath,
+      -1,
+    );
+  }
+
   let dirty = false;
   try {
     dirty = git(["status", "--porcelain"], wtPath).trim().length > 0;
   } catch {
     dirty = false;
+  }
+
+  const deleted = new Set([...committedDeletions(wtPath, headBefore), ...(dirty ? trackedDeletions(wtPath) : [])]);
+  const unnamed = unnamedDeletions([...deleted], opts.namedDeletions ?? [], wtPath);
+  const limit = opts.maxUnnamedDeletions ?? MASS_DELETION_THRESHOLD;
+  if (unnamed.length >= limit) {
+    throw new MassDeletionRefused(
+      `refused to commit: the branch deletes ${unnamed.length} tracked files the agent did not name ` +
+        `(e.g. ${unnamed.slice(0, 3).join(", ")}) — looks like a half-finished worktree removal`,
+      unnamed,
+    );
   }
 
   if (dirty) {
@@ -689,6 +776,31 @@ async function failRun(db: TaskDB, taskId: string, title: string, reason: string
   return { taskId, status: "failed", reason };
 }
 
+/**
+ * Park a task whose worktree is damaged (half-removed or mass tracked deletions): an
+ * EXECUTOR_BLOCKED comment + status 'waiting', so it waits for Jm instead of retrying every
+ * poll (a retry would hit the same damage). The worktree is left in place for inspection.
+ * A comment from Jm re-engages the task as usual.
+ */
+async function blockRun(db: TaskDB, taskId: string, title: string, reason: string): Promise<TaskResult> {
+  db.addComment(
+    taskId,
+    `EXECUTOR_BLOCKED: ${reason}. Nothing was committed. Restore or remove the worktree, then comment to retry.`,
+    "executor",
+  );
+  db.updateTask(taskId, { status: "waiting" }, "executor");
+  recordFailure({ source: "executor:worktree-integrity", error: reason, context: { taskId } });
+  await sendAlert(`Autonomous executor blocked: ${title} — ${reason}`, {
+    key: `executor-blocked-${taskId}`,
+    tier: "page",
+    cooldownMs: 3600000,
+    fingerprint: reason.slice(0, 80),
+  });
+  appendRunRecord({ timestamp: new Date().toISOString(), taskId, title, verdict: "failed", reason });
+  process.stderr.write(`[executor] BLOCKED: ${reason}\n`);
+  return { taskId, status: "failed", reason };
+}
+
 export async function runTask(taskId: string, opts?: { isReEngagement?: boolean }): Promise<TaskResult> {
   const db = getTaskDB();
 
@@ -736,6 +848,8 @@ export async function runTask(taskId: string, opts?: { isReEngagement?: boolean 
     wtPath = wt.path;
   } catch (err) {
     const reason = `worktree setup failed: ${err instanceof Error ? err.message : err}`;
+    // A damaged worktree will not heal by retrying every poll — park the task for Jm.
+    if (err instanceof WorktreeIntegrityError) return blockRun(db, taskId, task.title, reason);
     return failRun(db, taskId, task.title, reason);
   }
   const headBefore = headSha(wtPath);
@@ -857,7 +971,18 @@ export async function runTask(taskId: string, opts?: { isReEngagement?: boolean 
   // 8. Capture the work. NO output-verification gate — Jm verifies the result manually and steers
   //    via board feedback. Commit anything the agent left so it's preserved on the branch; if the
   //    run produced no repo changes (pure research/external task), tear the worktree down.
-  const hasChanges = captureWorktreeChanges(wtPath, headBefore, `executor: ${task.title} (task ${taskId})`);
+  let hasChanges: boolean;
+  try {
+    hasChanges = captureWorktreeChanges(wtPath, headBefore, `executor: ${task.title} (task ${taskId})`, {
+      namedDeletions: verdict.deletes,
+    });
+  } catch (err) {
+    if (err instanceof MassDeletionRefused || err instanceof WorktreeIntegrityError) {
+      // Keep the worktree as evidence (no cleanup) and park the task for Jm.
+      return blockRun(db, taskId, task.title, err.message);
+    }
+    throw err;
+  }
 
   // 8b. Outcome draft (Task Outcome Card): the agent's headline/deliverables/check/forJm. When the
   //     agent listed no deliverables, fall back to the changed files — read NOW, before the

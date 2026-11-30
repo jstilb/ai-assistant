@@ -66,7 +66,7 @@ import {
 } from "../../../../../lib/core/MergeSafety.ts";
 // cross-skill-allowed: Lane-A executor updates QueueRouter's pipeline state on merge by design (07-02 overhaul)
 import { getPipelineRepository } from "../../../../Automation/QueueRouter/Tools/PipelineRepository.ts";
-import type { TaskDB } from "../TaskDB.ts";
+import { getTaskDB, type TaskDB } from "../TaskDB.ts";
 import { mergeTask, type OutcomeDraft } from "./taskBookkeeper.ts";
 
 // ============================================================================
@@ -419,7 +419,14 @@ export async function runAutoMerge(
     // Reclaim the just-merged worktree (liveness-gated) so stale dirs don't accumulate —
     // mirrors the Integrator's post-merge GC. Best-effort: a GC hiccup must never undo or
     // fail the completed merge above.
-    await gcWorktreeForBranch(params.branch, getKayaHome());
+    // taskStatus via TaskDB directly: gc skips in_progress tasks' worktrees, and this process
+    // may not have the TaskClient seam wired.
+    await gcWorktreeForBranch(params.branch, getKayaHome(), {
+      taskStatus: (b) => {
+        const id = /^executor\/task-(.+)$/.exec(b)?.[1];
+        return id ? (getTaskDB().getTask(id)?.status ?? null) : null;
+      },
+    });
   } catch (err) {
     recordFailure({
       source: "executor:merge:gc",

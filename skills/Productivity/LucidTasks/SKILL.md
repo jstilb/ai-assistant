@@ -279,3 +279,38 @@ User: "Start working on the next task"
 ---
 
 **Last Updated:** 2026-09-10
+
+## Gotchas moved from memory (2026-11-29)
+
+### project_lucidtasks_overdue_roller_masks_age (memory file project_lucidtasks_overdue_roller_masks_age.md)
+
+*LucidTasks morning cron auto-rolls every overdue task's due_date to today, so "overdue age" is always ~1 day; real age lives in task_events (pre-D10: activity_log) auto_rescheduled rows. Also the Data/ vs data/ sqlite path trap.*
+
+**Fact (verified 2026-09-04 and 2026-09-09):** `skills/Productivity/LucidTasks/Tools/TaskAutomation.ts` `runOverdueReschedule` rewrites `due_date` and `scheduled_date` to today for every overdue task, actor `cron`, gated on `TrustConfig.yaml` `autopilot.reschedule_overdue: true`. It runs inside `lucidtasks-morning` (launchd 06:30 PDT) and executes before the AI steps, so dates move even when the run later times out. The `/tasks daily` job runs at 05:30, before the roller, so its first `list` snapshot is the only honest one.
+
+**Why:** Jm's daily report was reporting "5 overdue, 1 day" for weeks while one task (car oil change, t-mqirg9v3) had been rolled 72 times from an original due date of 2026-06-22. `stats` overdueBreakdown is an artifact; the "recently updated" scoring bump is a side effect of the roller.
+
+**How to apply:**
+- For real overdue age, query `task_events` (named `activity_log` until the ontology D10 migration lands live — check with `.tables`) in `~/.claude/skills/Productivity/LucidTasks/Data/lucidtasks.db`: `select task_id, min(json_extract(changes,'$.from_due')), count(*) from task_events where action='auto_rescheduled' group by task_id`.
+- Never `sqlite3 Data/lucidtasks.db` from `~/.claude` — the FS is case-insensitive and `~/.claude/data/` exists, so sqlite silently creates an empty `data/lucidtasks.db`. Use the full skill path.
+- **90-day prune (confirmed 2026-11-24 in code):** `TaskDB.ts:778-779` deletes every `task_events` row older than 90 days each time a writer opens the DB (table-wide window, not a per-task cap). So roll counts top out near 90 and any first due date older than 90 days is gone from the DB. Carry first due dates forward from the last daily report (car t-mqirg9v3 = 06-22; t-mtak0irs = 08-30).
+- Auto-extract (`TaskAutomation.ts:464`) overwrites a person-set priority with no guard (default is 2); 3 Jm p1 tasks went to p2 by 11-23 and were restored 11-24. Check new Jm tasks for this until it is fixed.
+- `list --limit 1000` no longer covers the board (1195 rows on 11-22; 24 open tasks missed). Use `sqlite3` on the full path for the overdue scan.
+- Turning the roller off is a Jm decision (TrustConfig.yaml line 21); flag, don't flip.
+
+Related: [[lucidtasks-batch-edit-silent-fail]], [[project_cron_exit143_timeout_gotchas]], [[feedback_cron_wrapper_swallows_failure]].
+
+### lucidtasks-batch-edit-silent-fail (memory file feedback_lucidtasks_batch_edit_silent_fail.md)
+
+*LucidTasks edit/cancel silently no-ops under rapid sequential bun spawns; the Bash tool also runs zsh (no scalar word-split). Use a Python verify+retry orchestrator for any batch task mutation.*
+
+When mutating many LucidTasks records in a row (`TaskManager.ts edit … --status/--project/--priority`), two traps stack and BOTH fail silently:
+
+1. **SQLite write-lock swallowed.** Rapid back-to-back `bun edit` spawns hit a lock from the prior process's not-yet-released connection; TaskManager catches it and exits 0 with no change. A single command works fine, so it looks like it worked. Piping to `grep` makes it worse (SIGPIPE).
+2. **Bash tool runs zsh.** `for s in $LIST` does NOT word-split an unquoted scalar in zsh — the loop runs once with the whole string, so a shell loop silently processes nothing (0 done, 0 failed).
+
+**Why:** "Fail visibly" was violated by the tool — exit 0 masked both no-ops. I only caught it by verifying actual `status`/`project_id` after each batch instead of trusting loop output.
+
+**How to apply:** For batch task edits, write a Python orchestrator that calls `bun … edit` via `subprocess`, sleeps ~0.18s, then re-reads `view --json` and retries (≤6×) until the target field actually matches. Never trust the edit's stdout; always verify the field. Same pattern fits any rapid-fire single-writer CLI. Cancelling is reversible (status→`cancelled`, record retained), so prefer it over hard deletes. Related: `archive/merged-sources/feedback_appusage_single_db_writer.md`, `archive/merged-sources/project_lucidtasks_llm_triage.md`.
+
+**ID-prefix trap (verified 2026-08-14):** `tasks done`/`icebox` treat an arg as an ID only if it matches `/^t-/` (TaskManager.ts). Spec-pipeline escalation tasks have `manual-*` IDs — passing one falls through to full-text search and errors "No match" even though `tasks view <id>` resolves it. Workaround: `tasks search "<distinctive title phrase>"` to confirm exactly one active match, then `tasks done "<phrase>" --note …`. Completion notes land in `activity_log.changes` JSON (not shown by `view`) — verify via sqlite if it matters.
