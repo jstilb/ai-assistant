@@ -47,7 +47,7 @@ have been verified live (see §Verification).
 | Telegram (recurring) | manifests with `output ≠ silent`, or manifests whose job delivers from its own script (briefing / digest / nudge / notify / Telegram); `MEMORY/TELEGRAM/outbound.jsonl` |
 | Skills | `skills/<Cat>/<Sub>/SKILL.md` frontmatter + Workflows/Tools counts |
 | Hooks | `settings.json` → `hooks` (event, matcher, file, doc comment, missing-file flag) |
-| Key context | CLAUDE.md, CONTEXT-ROUTING.md, CONTEXT-MAP.md, USER/*, TELOS/*, context/CalendarContext.md, docs; `~/.kaya/memory/MEMORY.md` index |
+| Key context | CLAUDE.md, CONTEXT-MAP.md, USER/*, TELOS/*, context/CalendarContext.md, docs; `~/.kaya/memory/MEMORY.md` index |
 | Projects | `USER/TELOS/PROJECTS.md` table, LucidTasks `projects` (open/done counts, deep-link into :7777), links to every Kaya surface |
 | Recent work | LucidTasks `tasks` (recently updated), `MEMORY/daemon/cron/logs/autonomous-executor.jsonl`, `git log main` |
 | Systems work | `~/.kaya/runtime/pipeline.db` (`pipeline_items` by stage + active items), `QUEUES/tech-debt.jsonl`, `MONITORING/failure-log.jsonl`, unmerged `executor/*` branches |
@@ -69,7 +69,7 @@ Guards:
 - Mutating routes require the `x-kaya-dashboard: 1` header (CSRF: a cross-site page can't send it without a preflight that is never granted).
 - Every job action is appended to `logs/kaya-dashboard-actions.jsonl`.
 
-Edit allowlist: `.md/.yaml` files under USER/, context/, cron manifests, `skills/**/SKILL.md`, CLAUDE.md, CONTEXT-ROUTING.md, CONTEXT-MAP.md, and `~/.kaya/memory/*`. Everything else viewable is read-only. Secrets, `.env`, KAYASECURITYSYSTEM, `.git` and `node_modules` are not viewable at all.
+Edit allowlist: `.md/.yaml` files under USER/, context/, cron manifests, `skills/**/SKILL.md`, CLAUDE.md, CONTEXT-MAP.md, and `~/.kaya/memory/*`. Everything else viewable is read-only. Secrets, `.env`, KAYASECURITYSYSTEM, `.git` and `node_modules` are not viewable at all.
 
 ## Non-goals (v1)
 

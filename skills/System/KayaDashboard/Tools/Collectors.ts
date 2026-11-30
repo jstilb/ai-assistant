@@ -10,7 +10,7 @@
  *   usage      history.jsonl, MEMORY/LEARNING/SIGNALS/ratings.jsonl, cron run-ledger
  *   skills     skills/<Category>/<Sub>/SKILL.md frontmatter
  *   hooks      settings.json "hooks"
- *   context    CLAUDE.md, CONTEXT-ROUTING.md, USER/*, TELOS, ~/.kaya/memory index
+ *   context    CLAUDE.md, USER/*, TELOS, ~/.kaya/memory index
  *   telegram   MEMORY/TELEGRAM/outbound.jsonl + Telegram-delivering cron manifests
  *   projects   USER/TELOS/PROJECTS.md, LucidTasks projects table
  *   work       LucidTasks tasks, autonomous-executor log, git log
@@ -421,7 +421,6 @@ export function keyContext(): {
   const home = kayaHome();
   const specs: [string, string, string][] = [
     ["CLAUDE.md", "CLAUDE.md (system prompt root)", "Core"],
-    ["CONTEXT-ROUTING.md", "Context routing index", "Core"],
     ["CONTEXT-MAP.md", "Context map", "Core"],
     ["USER/UserContext.md", "User context summary", "User"],
     ["USER/DAIDENTITY.md", "Kaya persona", "User"],
@@ -477,7 +476,7 @@ export function resolveEditable(rel: string): { abs: string; writable: boolean }
       under(join(home, "context")) ||
       under(join(home, "MEMORY", "daemon", "cron", "manifests")) ||
       /\/skills\/.+\/SKILL\.md$/.test(abs) ||
-      ["CLAUDE.md", "CONTEXT-ROUTING.md", "CONTEXT-MAP.md"].includes(relative(home, abs)));
+      ["CLAUDE.md", "CONTEXT-MAP.md"].includes(relative(home, abs)));
   return { abs, writable };
 }
 
