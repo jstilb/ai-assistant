@@ -170,3 +170,15 @@ User: "Smoke test the eventscout suite"
 - **Tasks**: `UseCases/**/*.yaml` — one file per eval case
 - **Domain patterns**: `Data/DomainPatterns.yaml` — see the Resource Index caveat above (currently unreachable fallback)
 - **Integration**: `AgentMetacognition` ingests failure patterns (the prior `SkillAudit` integration described here was removed 2026-07-31 along with the SkillAudit skill — see `plans/audits/remediation/theme3-createskill-evalsplit-skillaudit.md`; it hadn't fired since SkillAudit went dormant 2026-03-27)
+
+## Gotchas moved from memory (2026-11-29)
+
+### feedback_eval_fixture_accuracy_no_agent_run (memory file feedback_eval_fixture_accuracy_no_agent_run.md)
+
+*fixture_accuracy-graded evals need NO agent run — setup_commands perform live per-fixture LLM judgment; the grader scores from its record_path*
+
+For eval fixtures graded by the `fixture_accuracy` grader: **no agent run is required.** Live per-fixture LLM judgment is performed by the fixture's `setup_commands`, and the judgments are recorded at the grader's `record_path` — that is what gets scored, not agent output.
+
+**Why:** Spawning an agent for these fixtures duplicates work the harness already did at setup time; the grader never reads the agent's output, so an agent run adds cost and noise without affecting the score. (Stated by Jm 2026-07-09 in an eval-kaya_learning_capture session; restated verbatim 2026-07-10 in an eval-kaya_capture_routing session and again 2026-07-10 in a second eval-kaya_learning_capture session — recorded as given, not independently verified against the eval harness code.)
+
+**How to apply:** When running or debugging an eval whose grader is `fixture_accuracy`, skip agent spawning entirely; inspect the grader's `record_path` for the per-fixture LLM judgments instead. Related: [[project-eventscout-gotchas]] (EvalExecutor `--trials` bug), `project_kayaevals_gotchas` (memory no longer exists; no successor).
