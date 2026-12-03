@@ -1,6 +1,6 @@
 ---
 name: Content
-description: AI art generation, content aggregation, mood boards, system flowcharts, and song-to-piano Synthesia videos. USE WHEN art, synthesia, piano video, generate art, content aggregator, notes, flowchart, diagram, mood board, collage, visual inspiration, OR content creation.
+description: AI art generation, Blender 3D (render, inspect, convert, bpy scripts), content aggregation, mood boards, system flowcharts, and song-to-piano Synthesia videos. USE WHEN art, synthesia, piano video, generate art, content aggregator, notes, flowchart, diagram, mood board, collage, visual inspiration, 3D model, blender, render a model, glb, fbx, OR content creation.
 ---
 
 # Content
@@ -12,6 +12,7 @@ Content creation and management — covering AI art generation, content aggregat
 | Sub-Skill | Triggers | Load |
 |-----------|----------|------|
 | **Art** | user wants to create visual content, illustrations, art, header images, visualizations, infographic, kaya icon, pack icon, or kaya pack icon | `Content/Art/SKILL.md` |
+| **Blender** | blender, bpy, 3D model, render a 3D model or scene, .blend, glb, gltf, obj, fbx, stl, usd, convert a 3D file, model dimensions, Cycles, EEVEE | `Content/Blender/SKILL.md` |
 | **ContentAggregator** | content aggregation, news digest, rss feeds, content sources, morning news, aggregate content, news pipeline, add rss feed, manage sources, generate digest | `Content/ContentAggregator/SKILL.md` |
 | **MoodBoard** | mood board, moodboard, pinterest board, collage, visual inspiration, inspo board, gather images, fashion inspiration, interior design ideas, style board, aesthetic board, visual references | `Content/MoodBoard/SKILL.md` |
 | **PianoVideo** | synthesia, piano video, falling notes, transcribe song to piano, song to sheet music, audio to midi, piano cover, piano arrangement of a song, learn a song on piano | `Content/PianoVideo/SKILL.md` |
