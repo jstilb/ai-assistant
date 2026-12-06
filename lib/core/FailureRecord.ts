@@ -24,9 +24,18 @@
  */
 
 import { join } from "node:path";
-import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  openSync,
+  closeSync,
+} from "node:fs";
 import { prepareOutputPath } from "./OutputPathResolver.ts";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { getKayaHome } from "./KayaHome.ts";
 
 // ============================================================================
@@ -84,11 +93,17 @@ function getKayaDir(): string {
 function getFailuresDir(): string {
   return join(getKayaDir(), "MEMORY", "LEARNING", "FAILURES");
 }
+/** Append-only log for the detached dump worker's stdout + stderr (see spawnFailureDump). */
+export function getFailureWorkerLogPath(): string {
+  return join(getKayaDir(), "MEMORY", "State", "failure-dump-worker.log");
+}
 function getContextSessionPath(): string {
   return join(getKayaDir(), "MEMORY", "State", "context-session.json");
 }
 const MAX_PACKAGE_SIZE_BYTES = 50 * 1024; // 50KB
-const HAIKU_TIMEOUT_MS = 5000;
+// The analysis runs in a detached worker (see spawnFailureDump), so it is off
+// the prompt path. Inference's fast level defaults to 60 s; give it a little more.
+const HAIKU_TIMEOUT_MS = 90_000;
 
 // ============================================================================
 // Main Function
@@ -261,12 +276,11 @@ function getTranscriptLastLines(transcriptPath: string, n: number = 20): string 
  * Returns the response text, or null on timeout/error.
  */
 function callHaikuWithTimeout(prompt: string): string | null {
-  // Opt-in. This runs synchronously (execFileSync) inside recordFailureDump,
-  // which the UserPromptSubmit hook ExplicitRatingRecord calls: two calls can
-  // block the prompt for up to 2 x HAIKU_TIMEOUT_MS. Until 2026-11-05 a wrong
-  // path made this always skip, so the default keeps that effective behavior.
-  // Set KAYA_FAILURE_HAIKU=1 to enable the analysis.
-  if (process.env.KAYA_FAILURE_HAIKU !== "1") return null;
+  // On by default. This runs synchronously (execFileSync), so callers on a
+  // latency-sensitive path must not call recordFailureDump in-process: the
+  // UserPromptSubmit hook ExplicitRatingRecord uses spawnFailureDump, which
+  // runs it in a detached worker. Set KAYA_FAILURE_HAIKU=0 to skip the analysis.
+  if (process.env.KAYA_FAILURE_HAIKU === "0") return null;
   const inferencePath = join(getKayaDir(), "lib", "core", "Inference.ts");
   if (!existsSync(inferencePath)) return null;
 
@@ -276,12 +290,15 @@ function callHaikuWithTimeout(prompt: string): string | null {
     const result = execFileSync(
       process.execPath,
       [inferencePath, "--level", "fast", "You write short, factual failure analyses.", prompt],
-      { timeout: HAIKU_TIMEOUT_MS, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] },
+      { timeout: HAIKU_TIMEOUT_MS, encoding: "utf-8", stdio: ["ignore", "pipe", "inherit"] },
     );
     return result.trim() || null;
-  } catch {
+  } catch (err) {
     // Timeout or nonzero exit from the inference subprocess: the analysis falls back to the
-    // "[Haiku unavailable]" placeholder, so the failure dump itself still succeeds.
+    // "[Haiku unavailable]" placeholder, so the failure dump itself still succeeds. Say why on
+    // stderr; in the detached worker that lands in failure-dump-worker.log.
+    const reason = err instanceof Error ? err.message.split("\n")[0] : String(err);
+    console.error(`[FailureRecord] Haiku analysis failed: ${reason}`);
     return null;
   }
 }
@@ -443,15 +460,61 @@ Files loaded: ${filesLoaded.length > 0 ? filesLoaded.join(", ") : "none recorded
   return packageDir;
 }
 
+/**
+ * Run recordFailureDump in a detached worker process and return at once.
+ *
+ * The dump makes two Haiku calls (synchronous, up to HAIKU_TIMEOUT_MS each).
+ * The UserPromptSubmit hook cannot wait for that, and an in-process async call
+ * dies when the hook calls process.exit(0). A detached child with its stdio
+ * unref()'d survives the hook's exit and writes the package itself. Its stdout
+ * and stderr append to MEMORY/State/failure-dump-worker.log, so a crash or a
+ * failed Haiku call leaves a line there instead of failing silently.
+ */
+export function spawnFailureDump(input: FailureDumpInput): void {
+  const args = [
+    import.meta.path,
+    "--dump",
+    input.sessionId,
+    input.transcriptPath,
+    String(input.rating),
+    ...(input.comment ? [input.comment] : []),
+  ];
+  const logPath = getFailureWorkerLogPath();
+  mkdirSync(join(getKayaDir(), "MEMORY", "State"), { recursive: true });
+  const fd = openSync(logPath, "a");
+  try {
+    writeFileSync(
+      fd,
+      `[${new Date().toISOString()}] dump worker start: session ${input.sessionId} rating ${input.rating}\n`,
+    );
+    const child = spawn(process.execPath, args, { detached: true, stdio: ["ignore", fd, fd] });
+    child.unref();
+  } finally {
+    // The child holds its own copy of the descriptor.
+    closeSync(fd);
+  }
+}
+
 // ============================================================================
 // CLI Mode
 // ============================================================================
 
-if (import.meta.main) {
+if (import.meta.main && process.argv[2] === "--dump") {
+  // Worker mode: bun FailureRecord.ts --dump <sessionId> <transcriptPath> <rating> [comment]
+  const [, sessionId = "", transcriptPath = "", ratingStr = "", comment] = process.argv.slice(2);
+  const rating = parseInt(ratingStr, 10);
+  recordFailureDump({ sessionId, transcriptPath, rating, comment: comment || undefined })
+    .then((dir) => console.log(dir))
+    .catch((err) => {
+      console.error(`[FailureRecord] Failure dump error: ${err}`);
+      process.exit(1);
+    });
+} else if (import.meta.main) {
   const args = process.argv.slice(2);
 
   if (args.length < 2) {
     console.log("Usage: bun FailureRecord.ts <sessionId> <rating> [summary]");
+    console.log("       bun FailureRecord.ts --dump <sessionId> <transcriptPath> <rating> [comment]");
     process.exit(1);
   }
 

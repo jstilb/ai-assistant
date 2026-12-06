@@ -27,7 +27,7 @@ Scheduling now happens entirely via launchd + a jobs manifest:
 | `JobSpawner.ts` | Shared spawn+timeout+classify primitive used by `CronRun.ts` |
 | `PowerState.ts` | Reads system power/sleep state to gate retries |
 | `NetworkPrecondition.ts` | Checks network reachability before running a job |
-| `FailureClassifier.ts` | Classifies a failed run (timeout, network, crash, ...) |
+| `FailureClassifier.ts` | Classifies a failed run: environment, transient, timeout, auth, bug, detection |
 | `JobReconciler.ts` | Reconciles manifest state against installed launchd plists |
 | `WakeLock.ts` | Prevents the Mac from sleeping mid-job |
 | `RunLedger.ts` | Append-only log of job run outcomes, used for idempotency checks |
