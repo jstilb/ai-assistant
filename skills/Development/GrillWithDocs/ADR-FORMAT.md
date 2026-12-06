@@ -2,7 +2,7 @@
 
 ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
 
-This convention governs **skill-scoped** ADRs only — decisions local to one skill, written to `skills/<Category>/<Skill>/docs/adr/NNNN-slug.md` (numbering restarts at `0001` per skill; adopted so far by QueueRouter, AutonomousWork, SpecSheet). It does not govern the repo-wide [`docs/decisions/`](../../../docs/decisions/) series (currently 001-022), which predates this convention and uses a heavier, mandatory-sections format (`# ADR-NNN: title`, `## Status`/`## Date`/`## Context`/`## Decision`/`## Consequences`). Use the root series for genuinely cross-cutting architecture calls; use this lighter format for decisions local to a single skill.
+This convention governs **skill-scoped** ADRs only — decisions local to one skill, written to `skills/<Category>/<Skill>/docs/adr/NNNN-slug.md` (numbering restarts at `0001` per skill; adopted so far by QueueRouter, AutonomousWork, SpecSheet). It does not govern the repo-wide [`docs/decisions/`](../../../docs/decisions/) series (numbered from 001; see that folder for the latest number), which predates this convention and uses a heavier, mandatory-sections format (`# ADR-NNN: title`, `## Status`/`## Date`/`## Context`/`## Decision`/`## Consequences`). Use the root series for genuinely cross-cutting architecture calls; use this lighter format for decisions local to a single skill.
 
 Create the `docs/adr/` directory lazily — only when the first ADR is needed.
 
