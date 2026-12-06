@@ -504,6 +504,65 @@ export async function listPlaylistItemVideoIds(
   throw lastErr;
 }
 
+/** One playlist entry with the fields a reader of the video needs (title, channel, when it was added). */
+export interface PlaylistItemDetail {
+  videoId: string;
+  title: string;
+  channel: string;
+  /** When the video was added to the playlist (playlistItem snippet.publishedAt), ISO. */
+  addedAt: string;
+  description: string;
+}
+
+interface PlaylistItemDetailRaw {
+  snippet?: {
+    title?: string;
+    description?: string;
+    publishedAt?: string;
+    videoOwnerChannelTitle?: string;
+    resourceId?: { videoId?: string };
+  };
+}
+
+/**
+ * Every entry of a playlist with title / channel / added-at, paginated to
+ * completion (50/page). Read-only. Deleted or private videos (no owner
+ * channel, title "Deleted video" / "Private video") are skipped — there is
+ * nothing to read in them. Added for YouTubeReview (the "Review Videos"
+ * playlist → Kaya lessons + Learn feed).
+ */
+export async function listPlaylistItemDetails(
+  playlistId: string,
+  options: PlaylistClientOptions = {},
+): Promise<PlaylistItemDetail[]> {
+  const client = await resolveClient(options);
+  const out: PlaylistItemDetail[] = [];
+  let pageToken: string | undefined;
+  do {
+    const res = await apiGet(client, "list playlist item details", "/playlistItems", {
+      part: "snippet",
+      playlistId,
+      maxResults: "50",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const parsed = JSON.parse(res.body) as { items?: PlaylistItemDetailRaw[]; nextPageToken?: string };
+    for (const it of parsed.items ?? []) {
+      const s = it.snippet;
+      const videoId = s?.resourceId?.videoId;
+      if (!videoId || !s?.videoOwnerChannelTitle) continue;
+      out.push({
+        videoId,
+        title: s.title ?? "",
+        channel: s.videoOwnerChannelTitle,
+        addedAt: s.publishedAt ?? "",
+        description: s.description ?? "",
+      });
+    }
+    pageToken = parsed.nextPageToken;
+  } while (pageToken);
+  return out;
+}
+
 /**
  * Verified-state-change check (spec.md §10): a FRESH re-read of the
  * playlist's actual contents, independent of whatever `insertPlaylistItem()`

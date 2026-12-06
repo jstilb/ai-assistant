@@ -632,3 +632,54 @@ test("getAccessToken failure propagates without ever calling http (no request at
   await expect(insertPlaylistItem("PL_x", "vid1", { http, getAccessToken })).rejects.toThrow(/re-consent required/);
   expect(httpCalls).toBe(0);
 });
+
+// ----------------------------------------------------------------------------
+// listPlaylistItemDetails(): read-only detail list for YouTubeReview
+// ----------------------------------------------------------------------------
+
+test("listPlaylistItemDetails(): paginates, maps fields, and skips deleted/private entries", async () => {
+  const { listPlaylistItemDetails } = await import("../Tools/PlaylistClient.ts");
+  const calls: ApiRequest[] = [];
+  const http: ApiFetcher = async (req) => {
+    calls.push(req);
+    if (!req.url.includes("pageToken=")) {
+      return jsonResponse(200, {
+        nextPageToken: "P2",
+        items: [
+          {
+            snippet: {
+              title: "Attention, explained",
+              description: "d1",
+              publishedAt: "2023-08-02T19:40:55Z",
+              videoOwnerChannelTitle: "StatQuest",
+              resourceId: { videoId: "PSs6nxngL6k" },
+            },
+          },
+          { snippet: { title: "Deleted video", resourceId: { videoId: "xxxxxxxxxxx" } } },
+        ],
+      });
+    }
+    return jsonResponse(200, {
+      items: [
+        {
+          snippet: {
+            title: "AI coding workflow",
+            publishedAt: "2026-04-24T18:53:25Z",
+            videoOwnerChannelTitle: "AI Engineer",
+            resourceId: { videoId: "-QFHIoCo-Ko" },
+          },
+        },
+      ],
+    });
+  };
+
+  const items = await listPlaylistItemDetails("PL_review", { http, getAccessToken: STUB_TOKEN });
+
+  expect(items).toEqual([
+    { videoId: "PSs6nxngL6k", title: "Attention, explained", channel: "StatQuest", addedAt: "2023-08-02T19:40:55Z", description: "d1" },
+    { videoId: "-QFHIoCo-Ko", title: "AI coding workflow", channel: "AI Engineer", addedAt: "2026-04-24T18:53:25Z", description: "" },
+  ]);
+  expect(calls).toHaveLength(2);
+  expect(calls.every((c) => c.method === "GET")).toBe(true);
+  expect(calls[1]?.url).toContain("pageToken=P2");
+});
