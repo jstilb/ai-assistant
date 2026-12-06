@@ -79,7 +79,7 @@ import { join } from "node:path";
 import { UNCATEGORIZED } from "../lib/core/LearningJudgment.ts";
 import { getPrincipalName } from "./lib/identity.ts";
 import { getISOTimestamp, getPSTComponents } from "./lib/time.ts";
-import { recordFailure, recordFailureDump } from "../lib/core/FailureRecord.ts";
+import { recordFailure, spawnFailureDump } from "../lib/core/FailureRecord.ts";
 import { readHookInput } from "../lib/hook-utils.ts";
 import { parseRating } from "../lib/core/RatingUtils.ts";
 import { acquireRatingsLock } from "./lib/ratings-lock.ts";
@@ -306,19 +306,19 @@ async function main() {
         // Additionally create structured 3-file failure dump package (ISC 8120, 8740)
         // Only if failures.enabled !== false in settings
         if (isFailureDumpsEnabled()) {
-          // Fire-and-forget: non-blocking, async (ISC 3634)
-          recordFailureDump({
-            sessionId: data.session_id,
-            transcriptPath: data.transcript_path,
-            rating: result.rating,
-            comment: result.comment,
-          })
-            .then((packageDir) => {
-              console.error(`[ExplicitRatingRecord] Failure dump package created: ${packageDir}`);
-            })
-            .catch((err) => {
-              console.error(`[ExplicitRatingRecord] Failure dump error (non-fatal): ${err}`);
+          // Detached worker (ISC 3634): the dump's Haiku analysis takes seconds,
+          // and an in-process promise would die at process.exit(0) below.
+          try {
+            spawnFailureDump({
+              sessionId: data.session_id,
+              transcriptPath: data.transcript_path,
+              rating: result.rating,
+              comment: result.comment,
             });
+            console.error("[ExplicitRatingRecord] Dispatched detached failure dump worker");
+          } catch (err) {
+            console.error(`[ExplicitRatingRecord] Failure dump spawn error (non-fatal): ${err}`);
+          }
         } else {
           console.error("[ExplicitRatingRecord] Failure dumps disabled via settings.failures.enabled=false");
         }
