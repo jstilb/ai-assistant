@@ -296,6 +296,9 @@ export interface CaptureOptions {
  *   - the branch's deletions (committed since headBefore + uncommitted) include
  *     maxUnnamedDeletions or more files the agent did not name (MassDeletionRefused) — the
  *     signature of a half-finished worktree removal (incident 2026-11-12), not of real work.
+ *
+ * The wrap-up commit never records an uncommitted deletion the agent did not name in `deletes`
+ * (see below); deletions the agent committed itself are its own act and pass.
  */
 export function captureWorktreeChanges(
   wtPath: string,
@@ -329,17 +332,62 @@ export function captureWorktreeChanges(
     );
   }
 
+  // Stage what the agent left, but never record a deletion it did not name: a file missing on
+  // disk that the agent never mentioned is far more often damage (an interrupted worktree
+  // removal — branches of 2026-11-17/18 deleted MEMORY/entries, MEMORY/TASKS, knip.ts in the
+  // wrap-up commit) than intent. Renames stay whole (rename detection pairs the delete with
+  // its add). Unnamed deletions are unstaged, so the branch keeps those files as they were.
+  let staged = false;
   if (dirty) {
     try {
       git(["add", "-A"], wtPath);
-      git(["commit", "--no-verify", "-m", commitMessage], wtPath);
+      const dropped = unnamedDeletions(stagedPureDeletions(wtPath), opts.namedDeletions ?? [], wtPath);
+      if (dropped.length > 0) {
+        gitWithInput(
+          ["--literal-pathspecs", "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"],
+          wtPath,
+          dropped.join("\0"),
+        );
+        console.warn(
+          `[executor] left ${dropped.length} unnamed deletion(s) out of the commit in ${wtPath} ` +
+            `(e.g. ${dropped.slice(0, 3).join(", ")}) — the agent neither committed nor named them`,
+        );
+      }
+      staged = git(["diff", "--cached", "--name-only"], wtPath).trim().length > 0;
+      if (staged) git(["commit", "--no-verify", "-m", commitMessage], wtPath);
     } catch (err) {
+      staged = true; // keep the worktree: a failed capture must not tear down the agent's work
       console.warn(`[executor] commit failed in ${wtPath}: ${err instanceof Error ? err.message : err}`);
     }
   }
 
   const headAfter = headSha(wtPath);
-  return dirty || (headAfter !== "" && headAfter !== headBefore);
+  return staged || (headAfter !== "" && headAfter !== headBefore);
+}
+
+function gitWithInput(args: string[], cwd: string, input: string): string {
+  return execFileSync("git", args, { cwd, input, encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 });
+}
+
+/**
+ * Staged deletions that are not one side of a rename, from `git diff --cached -M -z`.
+ * Exported for tests.
+ */
+export function stagedPureDeletions(wtPath: string): string[] {
+  const parts = git(["diff", "--cached", "--name-status", "-M", "-z"], wtPath).split("\0");
+  const deleted: string[] = [];
+  for (let i = 0; i < parts.length; ) {
+    const status = parts[i] ?? "";
+    if (status === "") {
+      i++;
+      continue;
+    }
+    // R<score>/C<score> carry two paths; every other status carries one.
+    const width = status[0] === "R" || status[0] === "C" ? 2 : 1;
+    if (status === "D" && parts[i + 1]) deleted.push(parts[i + 1] as string);
+    i += 1 + width;
+  }
+  return deleted;
 }
 
 /**

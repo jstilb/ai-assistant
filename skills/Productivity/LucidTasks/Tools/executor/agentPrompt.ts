@@ -267,8 +267,9 @@ Rules:
 - \`forJm\` lists ONLY things that need Jm's decision or action — one short sentence each. Each item
   becomes a task for Jm. Never put generic advice or "nice to have" ideas here. Use [] if none.
 - Repo code changes are captured from your branch automatically — do not list every changed file.
-- \`deletes\` is optional. Only if you deliberately deleted ${MASS_DELETION_THRESHOLD} or more tracked files, list
-  the paths or folders you deleted (e.g. \`["docs/old"]\`). Otherwise the executor refuses to commit.
+- \`deletes\` is optional. If you deliberately deleted tracked files, commit the deletion yourself or list
+  the paths or folders here (e.g. \`["docs/old"]\`): the executor's auto-commit leaves out any deletion
+  you did not name. At ${MASS_DELETION_THRESHOLD} or more deleted files you must list them, or the executor refuses to commit.
 
 If you fail to emit this block exactly, the executor will treat the run as failed and reset the
 task so it can be retried.
