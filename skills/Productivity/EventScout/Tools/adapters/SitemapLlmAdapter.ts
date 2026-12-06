@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * SitemapLlmAdapter.ts — XML-sitemap-enumerated detail pages → EventItem.
  *
@@ -308,9 +307,7 @@ export async function fetchSitemapLlmEvents(source: EventSource): Promise<EventI
     }
   }
   if (batches.length > 0 && batchFailures === batches.length) {
-    throw new Error(
-      `[SitemapLlm] ${source.id}: all ${batches.length} extraction batch(es) failed: ${lastBatchError}`,
-    );
+    throw new Error(`[SitemapLlm] ${source.id}: all ${batches.length} extraction batch(es) failed: ${lastBatchError}`);
   }
   return attributeTicketUrls(events, blocks);
 }

@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * EdmtrainAdapter.ts — EDM Train San Diego listings via api.edmtrain.com → EventItem.
  *

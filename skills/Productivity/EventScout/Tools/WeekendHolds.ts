@@ -175,7 +175,8 @@ function overlaps(a: Interval, b: Interval): boolean {
 
 /** The per-event hold rules (no calendar or other-pick checks): see selectHolds. */
 export function holdEligible(e: RankedEvent, days: readonly string[], earliestHour: number = EARLIEST_HOUR): boolean {
-  if (e.allDay || e.startTimeKnown === false || e.status !== "scheduled" || e.score < MIN_SCORE || !eventLink(e)) return false;
+  if (e.allDay || e.startTimeKnown === false || e.status !== "scheduled" || e.score < MIN_SCORE || !eventLink(e))
+    return false;
   const span = holdInterval(e);
   if (!span || span.endMs - span.startMs > MAX_LENGTH_MS) return false;
   if (!days.includes(laDate(span.startMs))) return false;
@@ -240,7 +241,16 @@ export interface HistoryItem {
   date: string;
 }
 
-const GENERIC_VENUES = new Set(["san diego", "online", "virtual", "tba", "tbd", "various", "various locations", "multiple locations"]);
+const GENERIC_VENUES = new Set([
+  "san diego",
+  "online",
+  "virtual",
+  "tba",
+  "tbd",
+  "various",
+  "various locations",
+  "multiple locations",
+]);
 
 /** "calendar 2026-10-12" when the pick's venue appears in Jm's history, else null. */
 export function returnVisitEvidence(e: RankedEvent, history: HistoryItem[]): string | null {
@@ -261,7 +271,11 @@ function activityLogHistory(): HistoryItem[] {
       activity: string | null;
       notes: string | null;
     }>;
-    return rows.map((r) => ({ text: `${r.activity ?? ""} ${r.notes ?? ""}`, source: "activity_log", date: r.date ?? "" }));
+    return rows.map((r) => ({
+      text: `${r.activity ?? ""} ${r.notes ?? ""}`,
+      source: "activity_log",
+      date: r.date ?? "",
+    }));
   } finally {
     db.close();
   }
@@ -409,7 +423,9 @@ export function buildHoldEvent(
   if (checked) lines.push(`Checked on the source: ${formatWhen(now.getTime())} (this date and time are on it).`);
   if (e.ticketUrl && e.ticketUrl !== link && !isGenericUrl(e.ticketUrl)) lines.push(`Tickets: ${e.ticketUrl}`);
   if (!checked && (e.recurrenceRule || WEEKLY_WORDING.test(e.title))) {
-    lines.push("Repeating listing: the source gives a pattern, not this exact date. Check the source that it runs this date.");
+    lines.push(
+      "Repeating listing: the source gives a pattern, not this exact date. Check the source that it runs this date.",
+    );
   }
   if (community) lines.push(`Recurring group: ${describeSeries(community)}. Going again is how you become a regular.`);
   if (returnVisit) lines.push(`Return visit: this place is in your history (${returnVisit}).`);
@@ -417,7 +433,9 @@ export function buildHoldEvent(
   // past-tense line with a rating routes to activity_log via the LifeOS Router.
   // The date is in the example: a weekday word in a title ("Thursday 50/50
   // Salsa") otherwise leaks into the logged date (review, 2026-11-08).
-  const onDay = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(new Date(span.startMs));
+  const onDay = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" }).format(
+    new Date(span.startMs),
+  );
   lines.push(
     `After you go: how was it, and anyone you want to see again? Tell Kaya in one line with a rating, ` +
       `for example "${e.title} on ${onDay}, 8/10, met two people I'd see again". It goes to your activity log.`,
@@ -466,7 +484,11 @@ export interface HoldsOutcome {
   }>;
   reconciled: { kept: number; dropped: number };
   /** G2 community check: recurring series judged, and how many were communities. */
-  communityCheck?: { candidates: number; communities: number; verdicts: Array<{ title: string; community: boolean; kind: string }> };
+  communityCheck?: {
+    candidates: number;
+    communities: number;
+    verdicts: Array<{ title: string; community: boolean; kind: string }>;
+  };
   /** Set when the community check failed; holds then follow score order. */
   communityError?: string;
   /**
@@ -518,7 +540,11 @@ function daysBounds(daysIso: readonly string[]): { timeMin: string; timeMax: str
 }
 
 /** Mark past placed holds as kept (still on the calendar) or dropped (deleted). */
-async function reconcile(ledger: HoldsLedger, client: CalendarClient, now: Date): Promise<{ kept: number; dropped: number }> {
+async function reconcile(
+  ledger: HoldsLedger,
+  client: CalendarClient,
+  now: Date,
+): Promise<{ kept: number; dropped: number }> {
   let kept = 0;
   let dropped = 0;
   for (const entry of ledger.entries) {
@@ -565,7 +591,14 @@ export async function runWeekendHolds(
   const dryRun = opts.dryRun ?? false;
   const path = opts.path ?? ledgerPath();
   const ledger = readLedger(path);
-  const outcome: HoldsOutcome = { weekend: satIso, placed: 0, reason: "", dryRun, picks: [], reconciled: { kept: 0, dropped: 0 } };
+  const outcome: HoldsOutcome = {
+    weekend: satIso,
+    placed: 0,
+    reason: "",
+    dryRun,
+    picks: [],
+    reconciled: { kept: 0, dropped: 0 },
+  };
 
   outcome.reconciled = await reconcile(ledger, opts.client, now);
   const finish = (reason: string): HoldsOutcome => {
@@ -666,8 +699,16 @@ export async function runWeekendHolds(
   let wkPicks: RankedEvent[] = [];
   if (opts.weeknight && wkBounds) {
     if (communityKeys.size === 0) {
-      const why = outcome.communityError ? "community check failed" : opts.community ? "no communities found" : "community check off";
-      outcome.weeknight = { candidates: 0, picked: 0, reason: `no weeknight hold: ${why} (weeknight holds are communities only)` };
+      const why = outcome.communityError
+        ? "community check failed"
+        : opts.community
+          ? "no communities found"
+          : "community check off";
+      outcome.weeknight = {
+        candidates: 0,
+        picked: 0,
+        reason: `no weeknight hold: ${why} (weeknight holds are communities only)`,
+      };
     } else {
       const isCommunity = (e: RankedEvent): boolean => {
         const key = seriesKey(e);

@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * DanceStudioProAdapter.ts — DanceStudio-Pro (GoStudioPro) studio schedule → EventItem.
  *

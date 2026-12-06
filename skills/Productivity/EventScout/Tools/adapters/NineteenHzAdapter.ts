@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * NineteenHzAdapter.ts — 19hz.info SoCal electronic-music listings → EventItem.
  *
@@ -118,7 +117,11 @@ function dateFromPrimaryUrl(dayTime: string, eventHtml: string): string | null {
   } catch {
     return null;
   }
-  const dates = [...path.matchAll(/(?:^|[^a-z0-9])(?:(\d{1,2})[-_]([a-z]{3})[-_](\d{4})|(\d{4})[-_](\d{2})[-_](\d{2}))(?=$|[^a-z0-9])/gi)];
+  const dates = [
+    ...path.matchAll(
+      /(?:^|[^a-z0-9])(?:(\d{1,2})[-_]([a-z]{3})[-_](\d{4})|(\d{4})[-_](\d{2})[-_](\d{2}))(?=$|[^a-z0-9])/gi,
+    ),
+  ];
   if (dates.length !== 1) return null;
   const match = dates[0];
   const year = match?.[3] ?? match?.[4];
@@ -152,7 +155,15 @@ export function parseRows(html: string): NineteenHzRow[] {
       .map((c) => c.replace(/<\/td>.*$/is, "").trim());
     if (cells.length !== 7 && cells.length !== 6) continue;
     const [dayTime, eventHtml, genres, priceAge, organizer, linksHtml, dateCell] = cells;
-    if (dayTime === undefined || eventHtml === undefined || genres === undefined || priceAge === undefined || organizer === undefined || linksHtml === undefined) continue;
+    if (
+      dayTime === undefined ||
+      eventHtml === undefined ||
+      genres === undefined ||
+      priceAge === undefined ||
+      organizer === undefined ||
+      linksHtml === undefined
+    )
+      continue;
 
     let date: string | null = null;
     if (cells.length === 7) {
@@ -383,17 +394,14 @@ export function mapRowToItem(
   return item;
 }
 
-export function projectNineteenHzOccurrences(
-  events: EventItem[],
-  window: QueryContext["window"]
-): EventItem[] {
+export function projectNineteenHzOccurrences(events: EventItem[], window: QueryContext["window"]): EventItem[] {
   const startMs = Date.parse(window.start);
   const endMs = Date.parse(window.end);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return events;
   const firstDate = isoAddDays(utcIsoToLaIso(new Date(startMs).toISOString()).slice(0, 10), -1);
   const lastDate = utcIsoToLaIso(new Date(endMs).toISOString()).slice(0, 10);
   const projected = [...events];
-  const seen = new Set(events.map(event => event.id));
+  const seen = new Set(events.map((event) => event.id));
   for (const event of events) {
     if (!event.recurrenceRule || !event.tags.includes("19hz")) continue;
     const seedMs = Date.parse(event.startDatetime);
@@ -406,13 +414,14 @@ export function projectNineteenHzOccurrences(
       const startDatetime = laIso(date, time?.start.hour ?? 0, time?.start.minute ?? 0);
       let endDatetime: string | undefined;
       if (time?.end) {
-        const crossesMidnight = time.end.hour < time.start.hour ||
+        const crossesMidnight =
+          time.end.hour < time.start.hour ||
           (time.end.hour === time.start.hour && time.end.minute <= time.start.minute);
         endDatetime = laIso(crossesMidnight ? isoAddDays(date, 1) : date, time.end.hour, time.end.minute);
       }
       const occurrenceStart = Date.parse(startDatetime);
-      const overlapsWindow = occurrenceStart >= startMs ||
-        (endDatetime !== undefined && Date.parse(endDatetime) > startMs);
+      const overlapsWindow =
+        occurrenceStart >= startMs || (endDatetime !== undefined && Date.parse(endDatetime) > startMs);
       const id = stableId(event.title, startDatetime, event.venue ?? "");
       if (occurrenceStart <= endMs && overlapsWindow && !seen.has(id)) {
         projected.push({ ...event, id, startDatetime, endDatetime });

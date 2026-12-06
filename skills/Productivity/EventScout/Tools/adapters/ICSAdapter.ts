@@ -76,8 +76,15 @@ function extractString(v: unknown): string {
 }
 
 function coordinatePair(lat: unknown, lng: unknown): { lat: number; lng: number } | undefined {
-  if (typeof lat !== "number" || !Number.isFinite(lat) || Math.abs(lat) > 90
-    || typeof lng !== "number" || !Number.isFinite(lng) || Math.abs(lng) > 180) return undefined;
+  if (
+    typeof lat !== "number" ||
+    !Number.isFinite(lat) ||
+    Math.abs(lat) > 90 ||
+    typeof lng !== "number" ||
+    !Number.isFinite(lng) ||
+    Math.abs(lng) > 180
+  )
+    return undefined;
   return { lat, lng };
 }
 
@@ -128,12 +135,16 @@ export function mapVeventToItem(occ: VeventOccurrence, source: EventSource): Eve
   }
 
   const allDay = "dateOnly" in occ.start && occ.start.dateOnly === true;
-  const dateOnlyStart = (date: Date): string => laDateIso(date.getFullYear(), date.getMonth() + 1, date.getDate(), 0, 0, 0);
+  const dateOnlyStart = (date: Date): string =>
+    laDateIso(date.getFullYear(), date.getMonth() + 1, date.getDate(), 0, 0, 0);
   const startDatetime = allDay ? dateOnlyStart(occ.start) : utcIsoToLaIso(occ.start.toISOString());
   // Native DATE values use calendar components; RFC 5545 DTEND is exclusive.
-  const endDatetime = occ.end == null ? undefined : allDay && "dateOnly" in occ.end && occ.end.dateOnly === true
-    ? utcIsoToLaIso(new Date(Date.parse(dateOnlyStart(occ.end)) - 1000).toISOString())
-    : utcIsoToLaIso(occ.end.toISOString());
+  const endDatetime =
+    occ.end == null
+      ? undefined
+      : allDay && "dateOnly" in occ.end && occ.end.dateOnly === true
+        ? utcIsoToLaIso(new Date(Date.parse(dateOnlyStart(occ.end)) - 1000).toISOString())
+        : utcIsoToLaIso(occ.end.toISOString());
   const venue = occ.location?.trim() || undefined;
   const ticketUrl = occ.url || undefined;
   const coordinates = coordinatePair(occ.coordinates?.lat, occ.coordinates?.lng);
@@ -186,7 +197,10 @@ function extractOccurrences(event: VEvent, now: Date, horizon: Date): VeventOccu
 
   // Recurring event: use expandRecurringEvent (handles exdate + recurrence overrides)
   if (event.rrule != null) {
-    const recurrenceRule = event.rrule.toString().split(/\r?\n/).find(line => line.startsWith("RRULE:"));
+    const recurrenceRule = event.rrule
+      .toString()
+      .split(/\r?\n/)
+      .find((line) => line.startsWith("RRULE:"));
     const instances = expandRecurringEvent(event, {
       from: now,
       to: horizon,
@@ -203,18 +217,17 @@ function extractOccurrences(event: VEvent, now: Date, horizon: Date): VeventOccu
       // Use override's summary/location/description if available
       const instSummary = extractString(inst.summary) || rawSummary;
       const instEvent = inst.event;
-      const instLocation =
-        extractString(instEvent.location) || rawLocation;
-      const instDescription =
-        extractString(instEvent.description) || rawDescription;
-      const instUrl =
-        typeof instEvent.url === "string" ? instEvent.url : url;
+      const instLocation = extractString(instEvent.location) || rawLocation;
+      const instDescription = extractString(instEvent.description) || rawDescription;
+      const instUrl = typeof instEvent.url === "string" ? instEvent.url : url;
       const hasOwnCoordinates = "geo" in instEvent || "APPLE-STRUCTURED-LOCATION" in instEvent;
       const ownLocation = extractString(instEvent.location).trim();
-      const inheritsLocation = !("location" in instEvent)
-        || (ownLocation !== "" && ownLocation === rawLocation.trim());
-      const instCoordinates = hasOwnCoordinates ? appleCoordinates(instEvent)
-        : inheritsLocation ? coordinates : undefined;
+      const inheritsLocation = !("location" in instEvent) || (ownLocation !== "" && ownLocation === rawLocation.trim());
+      const instCoordinates = hasOwnCoordinates
+        ? appleCoordinates(instEvent)
+        : inheritsLocation
+          ? coordinates
+          : undefined;
 
       // Compute end from duration if inst.end is not meaningful
       const instEnd =
