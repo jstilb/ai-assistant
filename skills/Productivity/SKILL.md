@@ -18,6 +18,7 @@ Personal productivity tools — covering task management with Lucid, calendar as
 | **LifeOS** | capturing habits, leads, experiences (ate/went/watched/read), ideas, tasks, decisions, insights, reflections, or calendar events;, when viewing the loop dashboard (the live web dashboard at http://localhost:31337);, when pre-populating a weekly/monthly/quarterly/annual review;, "what should i learn next", "resume learning", "where did i leave off in <piano/climbing/…>", "learning dashboard" (learning resume — http://localhost:31337/learn) | `Productivity/LifeOS/SKILL.md` |
 | **LucidTasks** | tasks, task management, add task, complete task, task inbox, task projects, task search, task stats, lucid tasks, lt, todo, to-do, my tasks, next task, task migration | `Productivity/LucidTasks/SKILL.md` |
 | **YouTubeCuration** | youtubecuration | `Productivity/YouTubeCuration/SKILL.md` |
+| **YouTubeReview** | review my youtube lessons, youtube review playlist, review videos playlist, lessons from youtube, sync youtube review | `Productivity/YouTubeReview/SKILL.md` |
 
 ## Workflow Routing
 
