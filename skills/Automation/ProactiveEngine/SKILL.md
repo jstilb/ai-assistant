@@ -10,10 +10,6 @@ launchd is the only scheduler (`docs/decisions/005-launchd-is-the-only-scheduler
 
 For job internals read `lib/cron/README.md` and `MEMORY/daemon/cron/manifests/README.md`. For system health jobs use `AutoMaintenance`.
 
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`.
-
 ## How a job runs
 
 1. A launchd plist `~/Library/LaunchAgents/com.kaya.cron.<id>.plist` fires at the schedule.
