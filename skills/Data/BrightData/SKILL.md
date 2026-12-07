@@ -3,9 +3,6 @@ name: BrightData
 description: Progressive web scraping via Bright Data proxy tiers for bot-blocked sites. USE WHEN Bright Data, scrape URL, web scraping tiers, SERP API, LinkedIn scraping, bot-blocked content, proxy scraping.
 context: fork
 ---
-## Voice Notification
-
--> Use `notifySync()` from `lib/core/NotificationService.ts`
 
 ## Workflow Routing
 
@@ -15,7 +12,7 @@ context: fork
 Running the **WorkflowName** workflow from the **Brightdata** skill...
 ```
 
-**CRITICAL: This workflow implements progressive escalation for URL content retrieval.**
+This workflow escalates URL content retrieval step by step, from the cheapest method to the most capable.
 
 **When user requests scraping/fetching URL content:**
 Examples: "scrape this URL", "fetch this page", "get content from [URL]", "pull content from this site", "retrieve [URL]", "can't access this site", "this site is blocking me", "use Bright Data to fetch"
