@@ -11,7 +11,7 @@ Autonomous system maintenance that fixes-not-reports, escalates critical finding
 
 **Key Principle:** These workflows run headlessly via cron scheduling. They maintain system health, auto-remediate safe issues, escalate critical findings, and ensure Kaya operates at peak performance.
 
-## Voice Notification
+## Notifications
 
 → Uses `notifySync()` from `lib/core/NotificationService.ts`
 
@@ -81,14 +81,10 @@ Per ADR-005 ("launchd Is the Only Scheduler"), launchd is the sole trigger for
 every tier below except `weekly-cleanup`. Job definitions live as manifest
 yaml in `MEMORY/daemon/cron/manifests/` and execute via `bin/run-cron-job.ts`.
 
-`kaya-daily.sh` was deleted in remediation slice C1 (2026-07-03): daily
-maintenance now runs solely via `com.kaya.cron.maintenance-daily`
-(`manifests/maintenance-daily.yaml`). `kaya-weekly-sun.sh`,
-`kaya-weekly-tue.sh`, and `kaya-monthly-{thu,fri,sat}.sh` were deleted in
-Failure-Signal Integrity Remediation slice D1 (2026-07-07): each was a
-raw-crontab duplicate of work already triggered by a surviving launchd
-manifest job (full coverage proof in
-`MEMORY/daemon/cron/jobs.retired/README.md`'s dated D1 section).
+Daily maintenance runs only via `com.kaya.cron.maintenance-daily`
+(`manifests/maintenance-daily.yaml`). There are no `kaya-daily.sh`,
+`kaya-weekly-*.sh` or `kaya-monthly-*.sh` crontab scripts: launchd manifest
+jobs cover that work.
 
 **Live triggers by tier:**
 
