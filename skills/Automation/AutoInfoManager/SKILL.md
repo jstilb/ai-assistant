@@ -10,9 +10,8 @@ does what it needs, skips what's already done, and reports honestly. A separate
 deterministic sentinel verifies the artifacts — the agent cannot game its own
 verification.
 
-Replaced the tiered runner machinery (AutoInfoRunner/StepDispatcher/tiers.json,
-~10,240 LOC) on 2026-07-04. History: `MEMORY/daemon/cron/jobs.retired/README.md`;
-plan: `plans/staged-squishing-wand.md`.
+There is no tiered runner (AutoInfoRunner, StepDispatcher, `tiers.json`); this
+skill replaced it.
 
 ## The two jobs
 
