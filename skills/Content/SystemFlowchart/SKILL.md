@@ -126,20 +126,6 @@ bun ~/.claude/skills/Content/SystemFlowchart/Tools/SkillCategorizer.ts
 | `art_size` | `2K` | Image resolution for PNG output |
 | `art_aspect_ratio` | `16:9` | Aspect ratio for PNG output |
 
-## Voice Notification
-
-Uses the `notifySync` pattern for voice announcements during diagram generation:
-
-```typescript
-import { notifySync } from '../../hooks/lib/notifications.ts';
-
-// Announce diagram generation start
-notifySync('Generating system architecture diagrams');
-
-// Announce completion
-notifySync('Architecture diagrams generated and cached');
-```
-
 ## Context Strategy
 
 **On-demand with cache** (not always-loaded). Architecture diagrams change infrequently, so they're generated only when:
