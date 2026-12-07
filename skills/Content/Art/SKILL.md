@@ -6,21 +6,10 @@ description: AI image generation and visual content creation. USE WHEN user want
 # Art Skill
 
 Complete visual content system for creating illustrations, diagrams, and visual content.
-## 🚨🚨🚨 MANDATORY: Output to Downloads First 🚨🚨🚨
 
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-⚠️  ALL GENERATED IMAGES GO TO ~/Downloads/ FIRST                   ⚠️
-⚠️  NEVER output directly to project directories                    ⚠️
-⚠️  User MUST preview in Finder/Preview before use                  ⚠️
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-```
+## Output goes to ~/Downloads/ first
 
-**This applies to ALL workflows in this skill.**
-
-## Voice Notification
-
--> Use `notifySync()` from `lib/core/NotificationService.ts`
+In every workflow, write generated images to `~/Downloads/`, not into a project directory, so Jm can preview them before they are used (details below).
 
 ---
 
@@ -95,11 +84,9 @@ Art skill defaults include:
 **Default model:** nano-banana-pro (Gemini 3 Pro)
 **Fallback:** nano-banana-pro (Gemini 3 Pro)
 
-### 🚨 CRITICAL: Always Output to Downloads First
+### Output to Downloads first
 
-**ALL generated images MUST go to `~/Downloads/` first for preview and selection.**
-
-Never output directly to a project's `public/images/` directory. User needs to review images in Preview before they're used.
+Generated images go to `~/Downloads/` for preview and selection, not straight to a project's `public/images/` directory: Jm reviews them in Preview before they are used.
 
 **Workflow:**
 1. Generate to `~/Downloads/[descriptive-name].png`
