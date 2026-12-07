@@ -97,7 +97,3 @@ endpoints; the scan loop runs with injected network/LLM/alert sender).
   best live listing scored 74. Jm kept the price curve (full points ≤ $3k, 30% at $3.5k).
 - Want the alert for a specific kind of place regardless of score → raise that factor's weight.
 - Another neighborhood → copy the config, change `geo` + `sources.*.postal/regionId`.
-
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`
