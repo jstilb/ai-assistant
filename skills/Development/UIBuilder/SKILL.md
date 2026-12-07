@@ -10,10 +10,6 @@ Transforms UI requirements into production-quality React components using Claude
 
 UIBuilder is a workflow-based skill that combines multiple AI and automation tools to create professional React components from text descriptions, screenshots, or URLs. It emphasizes spec-first development, browser verification, and iterative refinement.
 
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Commands
 
 | Command | Description |
@@ -84,7 +80,7 @@ Full routing rules: `~/.claude/skills/Development/Browser/routing-rules.yaml`
 ## Key Principles
 
 ### 1. Spec First
-ALWAYS generate and present a structured specification BEFORE writing code:
+Generate and present a structured specification before writing code:
 - Component hierarchy
 - Design tokens (colors, spacing, typography)
 - State management requirements
@@ -112,7 +108,7 @@ Use Gemini MCP for visual analysis and design extraction, Claude Code for implem
 Leverage each AI's strengths.
 
 ### 4. Browser Verification Required
-NEVER claim a component is "ready" without browser verification:
+Claim a component is "ready" only after browser verification:
 - Take screenshots at 3 breakpoints (375px, 768px, 1440px)
 - Check console for errors
 - Verify visual correctness
