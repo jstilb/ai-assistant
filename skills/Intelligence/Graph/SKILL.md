@@ -227,11 +227,6 @@ Goal alignment is preserved via:
 Register Graph workflows for automated execution:
 - **Daily:** Ingest + Capture (`graph-daily-ingest` cron)
 
-## Voice Notification
-
-> Use `notifySync()` from `lib/core/NotificationService.ts`
-> Triggers on: Graph staleness (>48hr), ingestion errors, pattern synthesis completion
-
 ## Workflow Routing
 
 | Workflow | Trigger | Purpose |
