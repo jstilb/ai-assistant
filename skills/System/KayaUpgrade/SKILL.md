@@ -9,10 +9,6 @@ Universal system upgrade skill with two modes:
 1. **Analysis Mode** - Analyze ANY content to identify system improvement opportunities
 2. **Monitoring Mode** - Proactively monitor Anthropic ecosystem and YouTube for updates
 
-## Voice Notification
-
-→ Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 Route to the appropriate workflow based on the request.
