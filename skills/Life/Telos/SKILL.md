@@ -7,10 +7,6 @@ description: Life OS with goal tracking, project dependency mapping, dashboard g
 
 **TELOS** (Telic Evolution and Life Operating System) manages personal life context (`~/.claude/USER/TELOS/`) and provides organizational analysis for any project directory.
 
-## Voice Notification
-
--> Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 **When executing a workflow, output this notification directly:**
