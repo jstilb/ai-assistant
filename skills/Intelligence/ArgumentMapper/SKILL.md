@@ -180,10 +180,6 @@ This skill wraps the standalone application at `~/Desktop/projects/argumentmappe
 - Period granularity affects temporal tracking resolution
 - Source classification uses weighted scoring (configurable in classify.ts)
 
-## Voice Notification
-
-After completing operations, notify with results summary.
-
 ## Gotchas moved from memory (2026-11-29)
 
 ### Spend discipline (memory file project_argumentmapper_ownership_lineage_phase_b.md, lines 88-97)
