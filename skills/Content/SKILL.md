@@ -25,7 +25,3 @@ Content creation and management — covering AI art generation, content aggregat
 When a sub-skill is identified from the table above:
 1. Read the sub-skill's SKILL.md for its full routing and workflow list
 2. Execute the appropriate workflow from that sub-skill's directory
-
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`

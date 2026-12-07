@@ -25,7 +25,3 @@ Personal lifestyle tools — covering cooking and recipes, adventure & travel pl
 When a sub-skill is identified from the table above:
 1. Read the sub-skill's SKILL.md for its full routing and workflow list
 2. Execute the appropriate workflow from that sub-skill's directory
-
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`
