@@ -10,10 +10,6 @@ Generate production-ready TypeScript CLIs with comprehensive documentation, type
 
 ---
 
-## Voice Notification
-
--> Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 Route to the appropriate workflow based on the request.
