@@ -11,10 +11,6 @@ Statistics and modeling over tabular data — DuckDB reads the file, pure-TypeSc
 
 Reads **CSV, TSV, Parquet, JSON/NDJSON, SQLite, and DuckDB** sources. Every tool takes the same source flags (`--source`, `--table`, `--sql`, `--where`, `--limit`) and supports `--format json`.
 
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 | Workflow | Trigger | File |
