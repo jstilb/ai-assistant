@@ -9,22 +9,13 @@ Automated content collection pipeline that replaces passive media scrolling with
 
 **Status:** Built and tested; runs daily via the `content-daily` cron job at 05:00, which invokes `Tools/Pipeline.ts`. Can also be invoked manually (`bun Tools/Pipeline.ts`) — see "Feeds Into" below for current DailyBriefing behavior.
 
-## Voice Notification
+## Workflow Announcement
 
-**When executing a workflow, do BOTH:**
+When executing a workflow, output:
 
-1. **Send voice notification** using `notifySync()` from `lib/core/NotificationService.ts`:
-   ```typescript
-   import { notifySync } from "~/.claude/lib/core/NotificationService.ts";
-   notifySync("Running the Collect workflow in ContentAggregator to fetch feeds");
-   ```
-
-2. **Output text notification**:
-   ```
-   Running the **Collect** workflow in the **ContentAggregator** skill to fetch feeds...
-   ```
-
-**Full documentation:** `~/.claude/docs/system/THENOTIFICATIONSYSTEM.md`
+```
+Running the **Collect** workflow in the **ContentAggregator** skill to fetch feeds...
+```
 
 ## Workflow Routing
 
