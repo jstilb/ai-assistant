@@ -2,9 +2,6 @@
 name: Fabric
 description: Intelligent prompt pattern system with 240+ specialized patterns for content analysis, extraction, and transformation (exact count shown by UpdatePatterns workflow). USE WHEN user says 'use fabric', 'fabric pattern', 'run fabric', 'update fabric', 'update patterns', 'sync fabric', 'extract wisdom', 'summarize with fabric', 'create threat model', 'analyze with fabric', OR any request to apply Fabric patterns to content, extract insights, summarize content, analyze document.
 ---
-## Voice Notification
-
-→ Use `notifySync()` from `lib/core/NotificationService.ts`
 
 # Fabric
 
