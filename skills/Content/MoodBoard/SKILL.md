@@ -105,11 +105,6 @@ No config file needed. Per-invocation knobs: `--sources`, `--count` (search); `-
 To change the collage aesthetic (dark gallery, 4-col masonry), edit the CSS block in
 `Tools/BoardRenderer.ts` `renderBoardHTML()`.
 
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts` after a board build completes,
-e.g. `notifySync("Mood board ready", "fall-fashion-2026 — 12 pins")`.
-
 ## Integration
 
 - **Style system** (`Style/` + `StyleProfile.json`): fashion boards are evidence for style
