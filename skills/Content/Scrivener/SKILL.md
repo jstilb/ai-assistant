@@ -7,10 +7,6 @@ description: Scrivener 3 project administration — read-only inspection, lightw
 
 Administrative management of Scrivener 3 projects: inventory, organization audit, and safe restructuring/import. Maximizes value with minimal structure — the skill's doctrine is *lightweight organization* (see `BestPractices.md`), and its write discipline is *never risk a manuscript* (see `SafetyRules.md`).
 
-## Voice Notification
-
-→ Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 | Workflow | Trigger | File |
