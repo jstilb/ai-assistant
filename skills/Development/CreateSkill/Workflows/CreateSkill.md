@@ -216,10 +216,6 @@ description: [What it does]. USE WHEN [intent triggers using OR]. [Additional ca
 
 [Brief description]
 
-## Voice Notification
-
-→ Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 | Workflow | Trigger | File |

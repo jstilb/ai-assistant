@@ -4,7 +4,7 @@ description: Skill lifecycle management for Kaya. USE WHEN create skill, new ski
 ---
 # CreateSkill
 
-MANDATORY skill creation framework for ALL skill creation requests.
+The skill creation framework: use it for every skill creation request.
 
 ## Authoritative Source
 
@@ -25,10 +25,6 @@ MANDATORY skill creation framework for ALL skill creation requests.
 **See:** `~/.claude/docs/system/SKILLSYSTEM.md` (Dynamic Loading Pattern section) for when and how to split large SKILL.md files.
 
 ---
-
-## Voice Notification
-
--> Use `notifySync()` from `lib/core/NotificationService.ts`
 
 ## Workflow Routing
 
