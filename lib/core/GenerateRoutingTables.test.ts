@@ -300,11 +300,11 @@ describe("regenerateCategorySkillMd", () => {
     expect(result).not.toContain("Old workflow routing content.");
   });
 
-  it("regenerates Voice Notification boilerplate section", () => {
+  it("drops the retired Voice Notification section", () => {
     const result = regenerateCategorySkillMd(existingContent, "Intelligence", subSkills);
 
-    expect(result).toContain("## Voice Notification");
-    expect(result).toContain("notifySync()");
+    expect(result).not.toContain("## Voice Notification");
+    expect(result).not.toContain("notifySync()");
     expect(result).not.toContain("Old voice notification content.");
   });
 

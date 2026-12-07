@@ -14,8 +14,9 @@
  *   2. At least one subdirectory inside it also has a SKILL.md
  *
  * The tool preserves everything before `## Sub-Skills` (frontmatter, prose)
- * and regenerates from that heading onward: table + Workflow Routing +
- * Voice Notification boilerplate.
+ * and regenerates from that heading onward: table + Workflow Routing
+ * boilerplate. A leftover `## Voice Notification` section (the voice
+ * channel was removed 2026-09-29) is dropped on regeneration.
  *
  * USAGE:
  *   bun lib/core/GenerateRoutingTables.ts                     # all categories
@@ -45,10 +46,6 @@ const WORKFLOW_ROUTING_BOILERPLATE = `## Workflow Routing
 When a sub-skill is identified from the table above:
 1. Read the sub-skill's SKILL.md for its full routing and workflow list
 2. Execute the appropriate workflow from that sub-skill's directory`;
-
-const VOICE_NOTIFICATION_BOILERPLATE = `## Voice Notification
-
-Use \`notifySync()\` from \`lib/core/NotificationService.ts\``;
 
 // ============================================================================
 // Types
@@ -249,7 +246,7 @@ export function regenerateCategorySkillMd(
   const table = buildSubSkillsTable(categoryName, subSkills);
 
   return (
-    preserved + "\n" + table + "\n\n" + WORKFLOW_ROUTING_BOILERPLATE + "\n\n" + VOICE_NOTIFICATION_BOILERPLATE + "\n"
+    preserved + "\n" + table + "\n\n" + WORKFLOW_ROUTING_BOILERPLATE + "\n"
   );
 }
 
