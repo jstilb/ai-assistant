@@ -15,10 +15,6 @@ with `path:line` evidence, and every place the docs disagree with the code is a 
 silent choice. Reading the spec should let Jm explain the module back; reading the Findings
 should tell him what to fix, merge, or delete.
 
-## Voice Notification
-
-→ Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 | Workflow | Trigger | File |
