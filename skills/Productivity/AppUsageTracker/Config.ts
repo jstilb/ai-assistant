@@ -81,7 +81,7 @@ export const CONFIG: AppUsageConfig = {
   dbPath: `${defaultKayaHome()}/MEMORY/AppUsage/events.db`,
 
   devices: [
-    { name: "mac", baseUrl: "http://localhost:5600" },
+    { name: "mac", baseUrl: process.env.AW_MAC_URL ?? "http://localhost:5600" },
     // Phone + tablet: AW Android v0.12.1 binds aw-server-rust to 127.0.0.1 only
     // and the APK isn't debuggable, so we can't push a config override. We use
     // per-device `adb forward` over USB: phone → :5601, tablet → :5602. The

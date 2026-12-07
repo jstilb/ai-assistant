@@ -18,6 +18,9 @@
 # forever — for 2+ days in one observed incident — so launchd never restarted
 # it. Per-step timeouts make any hang self-recovering by the next nightly run.
 #
+# On a timeout, `timeout` sends SIGTERM and gives the step KILL_AFTER to stop
+# before SIGKILL; DuckDB writers use it to stop gracefully (see KILL_AFTER).
+#
 # `timeout` alone did not bound wall time: runs still took 12-33 h (2026-09/10)
 # against a 2 h budget. So step() also polls the timeout child against its own
 # wall-clock hard ceiling (secs + HARD_CEILING_GRACE). On a breach it SIGKILLs
@@ -35,9 +38,14 @@ BUN="${BUN:-$([ -x /opt/homebrew/bin/bun ] && echo /opt/homebrew/bin/bun || comm
 TIMEOUT_BIN="${TIMEOUT_BIN:-$([ -x /opt/homebrew/bin/timeout ] && echo /opt/homebrew/bin/timeout || command -v timeout || command -v gtimeout || echo /opt/homebrew/bin/timeout)}"
 TOOLS="$HOME/.claude/skills/Productivity/AppUsageTracker/Tools"
 STEPS_LOG="$HOME/.claude/MEMORY/AppUsage/nightly-pipeline-steps.jsonl"
+# Seconds a step gets after timeout's SIGTERM before timeout SIGKILLs it.
+# A DuckDB writer uses this window to stop gracefully (Tools/Db.ts: interrupt
+# the running statement, roll back, close the file, exit 143 within 20 s), so
+# SIGKILL should only ever reach a step that is truly wedged.
+KILL_AFTER=45s
 # Seconds past a step's own timeout before step() stops waiting on it. Covers
-# timeout's --kill-after=15s plus reaping, with margin.
-HARD_CEILING_GRACE=60
+# KILL_AFTER plus reaping, with margin.
+HARD_CEILING_GRACE=90
 
 # Run from /tmp: the inference helper spawns `claude -p`, which detects Claude
 # Code nesting (and misbehaves) if the working directory is ~/.claude.
@@ -52,7 +60,7 @@ step() {
   started_at="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
   t0=$SECONDS
   echo "=== $(date '+%Y-%m-%d %H:%M:%S') ${name} (timeout ${secs}s, hard ceiling ${ceiling}s) ==="
-  "$TIMEOUT_BIN" --kill-after=15s "${secs}" "$@" &
+  "$TIMEOUT_BIN" --kill-after="$KILL_AFTER" "${secs}" "$@" &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ $((SECONDS - t0)) -ge "$ceiling" ]; then
@@ -103,18 +111,20 @@ step() {
 # Sourced (tests): stop after the definitions, before any step runs.
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
-# 1. Pull aw-watcher foreground events (Mac window-watcher).
-step "AWPoller"            120  "$BUN" run "$TOOLS/AWPoller.ts" --device=mac
+# Budgets (2026-12 fix): measured on a clone of the 8.9 GB events.db. Steps
+# now end far inside them; a budget is a guard against a hang, not a target.
+#
+# 1. Pull aw-watcher foreground events (Mac window-watcher). 300s: one
+#    aw-server request can take up to AWPoller's 60s fetch timeout (40s
+#    measured cold after a wake), and a fetch failure now exits 1.
+step "AWPoller"            300  "$BUN" run "$TOOLS/AWPoller.ts" --device=mac
 # 2. Ingest Chrome history — local Mac SQLite, then any Takeout export zips
 #    dropped in youtube-takeout-inbox/ (cross-device, includes phone Chrome).
 step "ChromeIngest"        120  "$BUN" run "$TOOLS/ChromeIngest.ts"
-# 900s (was 300s): the inbox retains every Takeout zip permanently and
-# discoverHistoryPaths() re-ingests ALL of them each night (no file-level skip),
-# so the ~172k static rows currently take ~340s and grow ~85s per new export.
-# The old 300s cap turned every run DEGRADED once the crash (fixed 2026-07-09:
-# @duckdb/node-api 1.5.2→1.5.4-r.1) stopped short-circuiting it at ~2s.
-# Follow-up recommended: file-level idempotent skip (match ChromeClassifier's
-# "no-op once caught up" design) to remove the growing re-ingest entirely.
+# ChromeTakeoutIngest used to re-ingest every zip in the inbox every night
+# (343-901s, killed at 900s on 11-19 and 12-04). It now skips a file whose
+# content it has ingested before (Tools/IngestLedger.ts), so a night with no
+# new export takes seconds; 900s stays as room for a large new export.
 step "ChromeTakeoutIngest" 900  "$BUN" run "$TOOLS/ChromeTakeoutIngest.ts"
 # 3. Classify Chrome domains (LLM; usually a no-op once caught up).
 step "ChromeClassifier"    300  "$BUN" run "$TOOLS/ChromeClassifier.ts"
@@ -126,12 +136,18 @@ step "ChromeClassifier"    300  "$BUN" run "$TOOLS/ChromeClassifier.ts"
 #    means today's videos are classified first; the backlog drains ~300/night.
 #    The 30-min cap is still the safety valve: any deeper hang gets killed and
 #    the rest of the pipeline (incl. MetricCalc) still runs.
+#    YouTubeIngest skips an unchanged Takeout file the same way (it re-parsed
+#    the 07-20 export every night: 270-301s, rc 124 most nights).
 step "YouTubeIngest"       300  "$BUN" run "$TOOLS/YouTubeIngest.ts"
 step "YouTubeEnrich"       600  "$BUN" run "$TOOLS/YouTubeEnrich.ts"
 step "YouTubeClassifier"   1800 "$BUN" run "$TOOLS/YouTubeClassifier.ts" --limit=300
 # 5. Classify aw-watcher Tier-2 sessions, then recompute every daily metric.
 step "Classifier"          600  "$BUN" run "$TOOLS/Classifier.ts"
-step "MetricCalc"          180  "$BUN" run "$TOOLS/MetricCalc.ts" --force
+#    MetricCalc --force recomputes every day since the goal start (223 on
+#    12-05). Each per-day query now carries a plain UTC range, so DuckDB
+#    skips data outside the day: ~70 ms/day instead of ~700 (114-181s, rc 124
+#    on 11-14..11-18 and 12-04).
+step "MetricCalc"          300  "$BUN" run "$TOOLS/MetricCalc.ts" --force
 
 if [ "$fail" -ne 0 ]; then
   echo "=== $(date '+%Y-%m-%d %H:%M:%S') nightly-pipeline finished DEGRADED (>=1 step failed) ==="

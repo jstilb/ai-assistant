@@ -71,7 +71,7 @@ DO NOT USE for:
 
 ## Architecture (one paragraph)
 
-ActivityWatch on each device exposes a local REST API on `:5600`. Tailscale provides a private mesh so the Mac can reach the phone and tablet without port-forwarding. A LaunchAgent runs `Tools/AWPoller.ts` every 5 min, polling each device incrementally and inserting events into `~/.claude/MEMORY/AppUsage/events.db` (DuckDB). A second LaunchAgent runs `Tools/MetricCalc.ts` nightly at 02:15, computing Tier-1 minutes per day and the 4-week rolling average into `daily_metrics`. Both jobs are idempotent (INSERT OR REPLACE), so re-running never double-counts. `Tools/Freshness.ts` is the user-facing freshness + metric reporter; `bin/sync-now.sh` is the on-demand "catch up now" entry point.
+ActivityWatch on each device exposes a local REST API on `:5600`. Tailscale provides a private mesh so the Mac can reach the phone and tablet without port-forwarding. A LaunchAgent runs `Tools/AWPoller.ts` every 5 min, polling each device incrementally and inserting events into `~/.claude/MEMORY/AppUsage/events.db` (DuckDB). A second LaunchAgent runs `Tools/MetricCalc.ts` nightly at 02:15, computing Tier-1 minutes per day and the 4-week rolling average into `daily_metrics`. Both jobs are idempotent (upserts on the primary key), so re-running never double-counts. `Tools/Freshness.ts` is the user-facing freshness + metric reporter; `bin/sync-now.sh` is the on-demand "catch up now" entry point.
 
 ## Files
 
@@ -91,6 +91,8 @@ ActivityWatch on each device exposes a local REST API on `:5600`. Tailscale prov
 | `Tools/YouTubeDataPortability.ts` | **BUILT BUT UNWIRED.** Designed to replace the manual takeout.google.com export flow by pulling YouTube (+ Chrome) history via Google's Data Portability API straight into `youtube-takeout-inbox/`. Not called by `nightly-pipeline.sh` or `SKILL.md`'s invocation flows; the manual Takeout drop (`YouTubeIngest.ts`) remains the live path. Turning this on is a Jm-gated decision (see PROVENANCE.md and the standing media-metric-undercount rule) |
 | `Tools/CalibrationSampler.ts` | Weekly media-value calibration sampler — stratified review sheets into the Obsidian vault + `apply-verdict` ground-truth upserts. See "Media-value calibration loop" section |
 | `MediaValueRubric.md` | Run-time-read rubric for `YouTubeClassifier.ts` — `## Classification guidance` is appended to its system prompt; maintained by the calibration loop |
+| `Tools/IngestLedger.ts` | `ingested_files` table: content hashes of Takeout files already ingested, so ChromeTakeoutIngest / YouTubeIngest skip unchanged files |
+| `Tools/RebuildDb.ts` | Manual repair: rebuild `events.db` into a fresh file (fresh indexes, compact), check every table's row count, `--swap` it in with the old file kept as `events.db.pre-rebuild-<stamp>` |
 | `bin/install-aw-mac.sh` | Installs AW + watchers on Mac (one-shot) |
 | `bin/install-plists.sh` | Wrapper that re-runs `~/.claude/bin/rebuild-plists.sh` |
 | `bin/sync-now.sh` | User-runnable: forces immediate poll + metric refresh |
@@ -144,10 +146,21 @@ The G37 number and /youtube curation both rest on LLM verdicts Jm never audits d
 ## Operational notes
 
 - **DuckDB file is the single source of truth.** All tools read from / write to `~/.claude/MEMORY/AppUsage/events.db` only.
-- **Idempotent by construction.** `events.id = "<device>:<bucket>:<event_id>"` and `INSERT OR REPLACE` means a duplicate poll is a no-op. `MetricCalc` upserts on `daily_metrics.date`.
+- **Idempotent by construction.** `events.id = "<device>:<bucket>:<event_id>:<ts>"` and an upsert on it means a duplicate poll is a no-op. `MetricCalc` upserts on `daily_metrics.date`.
 - **Mac sleep is fine.** AW Android buffers events locally for ~30 days. The next successful poll catches up. `MetricCalc` (with or without `--force`) will populate any missing day.
-- **Failures never propagate.** If one device is unreachable (phone offline), AWPoller logs the error and continues with the others. `Freshness.ts` surfaces the stale-sync.
+- **One device failing does not stop the others, but it fails the run.** If a device is unreachable (phone offline), AWPoller logs the error, polls the rest, then exits 1 so the nightly pipeline and cron health see it. `Freshness.ts` surfaces the stale-sync.
 - **Tier-1 list lives in `Config.ts`.** Adjusting it does NOT require code changes — `MetricCalc.ts --force` recomputes from the new list.
+
+## Nightly failures 11-13..12-05 — DuckDB writes and budgets (closed 2026-12-05)
+
+What broke, and the rule each fix keeps:
+
+- **No `INSERT OR REPLACE` on big tables; upsert only non-key columns.** In DuckDB a replace deletes and re-inserts the row in every index. `idx_events_device_ts` lost entries (twice, even after a rebuild on 11-18), and the next replace of such a row raised `Failed to delete all rows from index ... database has been invalidated`, failing AWPoller every night. AWPoller, ChromeTakeoutIngest and YouTubeIngest now use `ON CONFLICT (...) DO UPDATE SET <non-key columns>`, which is in place and touches no index. The two secondary indexes on `events` are gone (`Db.ts` `RETIRED_INDEXES`, dropped on every open): the planner never used them.
+- **AWPoller exits 1 when any polled device fails** (it printed `[ERR] mac: The operation was aborted.` and exited 0). Fetch timeout 60 s (aw-server: 0.8-1.5 s warm, 40 s cold after a wake); a timeout names the URL. Each bucket's events are bulk-loaded (appender + one upsert; 18k events in 3 s) and commit with its cursor in one transaction. The per-event path once hung on 12-05: one of ~18k N-API calls never settled.
+- **Don't re-ingest what is already in.** The Takeout inbox keeps every export; both Takeout ingests re-wrote all of it nightly (270-900 s, budget kills, and the churn grew `events.db` to 8.9 GB for ~300 MB of data). `IngestLedger.ts` skips a file whose content hash is in `ingested_files`. To force one file back in: `DELETE FROM ingested_files WHERE path = '<path>'`.
+- **Per-day SQL needs a plain range on the stored column.** `CAST(ts AT TIME ZONE ... AS DATE) = $date` alone scans the whole table (DuckDB can't skip blocks on a computed value). MetricCalc adds `nearDateSql()` (±3 days UTC) next to it: ~70 ms/day instead of ~700.
+- **Graceful stop.** `Db.open()` (read-write) installs a SIGTERM/SIGINT handler: it interrupts the running statement (the transaction rolls back), refuses new ones, lets the tool close the file and exits 143 within 20 s. `timeout --kill-after` is 45 s in the nightly (30 s in sync-now), so SIGKILL only reaches a wedged step.
+- **Repair:** `bun Tools/RebuildDb.ts` (dry) then `--swap` when no pipeline step is running. Measured 12-05: 8.9 GB -> 300 MB in under 10 s, every row count equal.
 
 ## Cursor TZ drift — a closed footgun (2026-05-14)
 

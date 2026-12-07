@@ -28,6 +28,7 @@ afterAll(() => {
 
 beforeEach(async () => {
   await db.run("DELETE FROM youtube_history");
+  await db.run("DELETE FROM ingested_files");
 });
 
 function writeFixture(name: string, entries: unknown[]): string {
@@ -202,4 +203,59 @@ test("ingest: missing file returns skipped summary", async () => {
   expect(summary.entries_read).toBe(0);
   expect(summary.rows_inserted).toBe(0);
   expect(summary.skipped).toBeTruthy();
+});
+
+test("ingest: an unchanged file is skipped on the next run", async () => {
+  const path = writeFixture("unchanged", [
+    { header: "YouTube", title: "Watched x", titleUrl: "https://www.youtube.com/watch?v=U1", time: "2026-05-10T15:00:00.000Z" },
+  ]);
+  const first = await ingestTakeoutHistory({ db, historyPath: path });
+  expect(first.rows_inserted).toBe(1);
+  const second = await ingestTakeoutHistory({ db, historyPath: path });
+  expect(second.files_unchanged).toBe(1);
+  expect(second.rows_inserted).toBe(0);
+  expect(second.entries_read).toBe(0);
+});
+
+test("ingest: a --since run does not mark the file done", async () => {
+  const path = writeFixture("since-not-recorded", [
+    { header: "YouTube", title: "Watched old", titleUrl: "https://www.youtube.com/watch?v=O1", time: "2025-01-01T00:00:00.000Z" },
+    { header: "YouTube", title: "Watched new", titleUrl: "https://www.youtube.com/watch?v=N1", time: "2026-05-10T15:00:00.000Z" },
+  ]);
+  const partial = await ingestTakeoutHistory({ db, historyPath: path, sinceUnix: new Date("2026-01-01T00:00:00Z") });
+  expect(partial.rows_inserted).toBe(1);
+  const full = await ingestTakeoutHistory({ db, historyPath: path });
+  expect(full.files_unchanged).toBe(0);
+  expect(full.rows_inserted).toBe(2);
+});
+
+test("ingest: a newer export updates display fields in place, one row per watch", async () => {
+  const a = writeFixture("export-a", [
+    { header: "YouTube", title: "Watched Old title", titleUrl: "https://www.youtube.com/watch?v=T1", time: "2026-05-10T15:00:00.000Z" },
+  ]);
+  const b = writeFixture("export-b", [
+    { header: "YouTube", title: "Watched New title", titleUrl: "https://www.youtube.com/watch?v=T1", time: "2026-05-10T15:00:00.000Z" },
+  ]);
+  await ingestTakeoutHistory({ db, historyPath: a });
+  await ingestTakeoutHistory({ db, historyPath: b });
+  const rows = await db.queryAll<{ title: string }>(`SELECT title FROM youtube_history`);
+  expect(rows).toEqual([{ title: "New title" }]);
+});
+
+test("ingest: an HTML export lands its rows and is skipped when unchanged", async () => {
+  const dir = join(TMP, "html-export");
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, "watch-history.html");
+  writeFileSync(
+    path,
+    `<html><body><div class="outer-cell"><div class="mdl-grid"><div class="content-cell mdl-cell--6-col mdl-typography--body-1">Watched <a href="https://www.youtube.com/watch?v=H1">Html one</a><br>
+<a href="https://www.youtube.com/channel/UC1">Chan</a><br>
+May 14, 2026, 5:43:27 PM CDT<br></div></div></div></body></html>`,
+  );
+  const first = await ingestTakeoutHistory({ db, historyPath: path });
+  expect(first.rows_inserted).toBe(1);
+  const rows = await db.queryAll<{ video_id: string }>(`SELECT video_id FROM youtube_history`);
+  expect(rows).toEqual([{ video_id: "H1" }]);
+  const second = await ingestTakeoutHistory({ db, historyPath: path });
+  expect(second.files_unchanged).toBe(1);
 });

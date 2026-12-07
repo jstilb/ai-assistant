@@ -46,6 +46,7 @@ afterAll(() => {
 
 beforeEach(async () => {
   await db.run("DELETE FROM chrome_visits");
+  await db.run("DELETE FROM ingested_files");
 });
 
 function writeHistoryJson(filename: string, browserHistory: unknown[]): string {
@@ -223,9 +224,9 @@ test("ingestChromeTakeoutFile: time_usec → visit_time TIMESTAMP is UTC and rou
   expect(row?.visit_time).toBe("2025-05-18 15:12:15.935546");
 });
 
-test("ingestChromeTakeoutFile: batches >1000 rows across multiple transactions — all rows land, none lost (L1 batching)", async () => {
-  // 1001 rows = two batches. Needs a long timeout: a timed-out test leaves its
-  // transaction open on the shared `db` and fails every later test.
+test("ingestChromeTakeoutFile: a large file bulk-loads — all rows land, none lost", async () => {
+  // Needs a long timeout: a timed-out test leaves its transaction open on
+  // the shared `db` and fails every later test.
   const n = 1001;
   const entries = Array.from({ length: n }, (_, i) => ({
     url: `https://example.com/page-${i}`,
@@ -309,4 +310,55 @@ test("ingestAll: failed_files defaults to an empty array when nothing failed", a
   ]);
   const summary = await ingestAll(db, [p1]);
   expect(summary.failed_files).toEqual([]);
+});
+
+test("ingestChromeTakeoutFile: an unchanged file is skipped on the next run", async () => {
+  const visit = { url: "https://example.com/a", title: "A", time_usec: 1747581135000000, client_id: "X" };
+  const path = writeHistoryJson("history-skip.json", [visit]);
+  const first = await ingestChromeTakeoutFile(db, path);
+  expect(first.rows_inserted).toBe(1);
+
+  const second = await ingestChromeTakeoutFile(db, path);
+  expect(second.files_unchanged).toBe(1);
+  expect(second.rows_inserted).toBe(0);
+  expect(second.entries_read).toBe(0);
+
+  // A byte-identical copy under another name ("(1).zip" duplicates) skips too.
+  const copy = writeHistoryJson("history-skip (1).json", [visit]);
+  expect((await ingestChromeTakeoutFile(db, copy)).files_unchanged).toBe(1);
+
+  // A newer export (different content) is ingested; overlapping rows stay single.
+  const newer = writeHistoryJson("history-newer.json", [
+    { ...visit, title: "A renamed" },
+    { url: "https://example.com/b", title: "B", time_usec: 1747581200000000, client_id: "X" },
+  ]);
+  const third = await ingestChromeTakeoutFile(db, newer);
+  expect(third.rows_inserted).toBe(2);
+  const rows = await db.queryAll<{ id: string; title: string }>(`SELECT id, title FROM chrome_visits ORDER BY id`);
+  expect(rows).toEqual([
+    { id: "takeout:1747581135000000", title: "A renamed" },
+    { id: "takeout:1747581200000000", title: "B" },
+  ]);
+});
+
+test("ingestAll: counts unchanged files", async () => {
+  const path = writeHistoryJson("history-all.json", [
+    { url: "https://example.com/c", title: "C", time_usec: 1747581300000000, client_id: "X" },
+  ]);
+  await ingestAll(db, [path]);
+  const again = await ingestAll(db, [path]);
+  expect(again.files_unchanged).toBe(1);
+  expect(again.rows_inserted).toBe(0);
+  expect(again.failed_files).toEqual([]);
+});
+
+test("ingestChromeTakeoutFile: a repeated visit id in one file keeps one row, the last one", async () => {
+  const path = writeHistoryJson("history-dupe.json", [
+    { url: "https://example.com/d", title: "first", time_usec: 1747581400000000, client_id: "X" },
+    { url: "https://example.com/d", title: "last", time_usec: 1747581400000000, client_id: "X" },
+  ]);
+  const summary = await ingestChromeTakeoutFile(db, path);
+  expect(summary.entries_read).toBe(2);
+  const rows = await db.queryAll<{ title: string }>(`SELECT title FROM chrome_visits`);
+  expect(rows).toEqual([{ title: "last" }]);
 });

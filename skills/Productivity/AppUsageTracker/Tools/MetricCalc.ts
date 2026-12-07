@@ -28,6 +28,21 @@ import { computeYouTubeConsumption } from "./YouTubeSessionJoin.ts";
 const LOCAL_DATE_SQL = `CAST(ts_start AT TIME ZONE 'UTC' AT TIME ZONE '${CONFIG.localTimezone}' AS DATE)`;
 
 /**
+ * A cheap UTC bracket around $date, ANDed next to every local-date filter.
+ * The local-date expression is computed per row, so DuckDB cannot use the
+ * column's min/max block stats to skip data, and every per-day query scanned
+ * the whole table: ~0.7 s a day x 223 days with --force, which ran into the
+ * nightly 180 s budget (rc 124). A plain range on the stored column lets
+ * DuckDB skip every block outside it. +-3 days covers any UTC offset plus the
+ * +-1-day window computeMediaMinutes reads, so no row the local-date filter
+ * keeps is dropped.
+ */
+export function nearDateSql(col: string): string {
+  return `${col} BETWEEN ($date::DATE - INTERVAL 3 DAY) AND ($date::DATE + INTERVAL 3 DAY)`;
+}
+const NEAR_DATE_SQL = nearDateSql("ts_start");
+
+/**
  * Maximum per-visit duration applied when computing Chrome low-value minutes.
  * Defends against tabs left open overnight (Chrome records ~20h visit_duration
  * when the tab sits idle in the foreground without a navigation event).
@@ -152,6 +167,7 @@ export async function computeTier1BucketsByDeviceApp(
            COALESCE(SUM(duration_sec), 0) AS sec
     FROM events
     WHERE ${LOCAL_DATE_SQL} = $date::DATE
+      AND ${NEAR_DATE_SQL}
       AND ${matchClause}
     GROUP BY device, lower(app)
   `;
@@ -202,6 +218,7 @@ export async function computeTier2LowValueMinutes(db: Db, date: string): Promise
       FROM events e
       JOIN classifications c ON c.event_id = e.id
      WHERE CAST(e.ts_start AT TIME ZONE 'UTC' AT TIME ZONE '${CONFIG.localTimezone}' AS DATE) = $date::DATE
+       AND ${nearDateSql("e.ts_start")}
        AND c.tier = 2
        AND c.is_low_value = TRUE
        AND NOT (${tier1Match})
@@ -249,6 +266,7 @@ export async function computeChromeLowValueMinutes(db: Db, date: string): Promis
      WHERE v.is_low_value = TRUE
        AND v.classifier <> 'tier1-domain'
        AND CAST(cv.visit_time AT TIME ZONE 'UTC' AT TIME ZONE '${CONFIG.localTimezone}' AS DATE) = $date::DATE
+       AND ${nearDateSql("cv.visit_time")}
   `;
   const row = await db.queryRow<{ sec: number | bigint }>(sql, {
     date,
@@ -289,6 +307,7 @@ export async function computeTier2HeuristicMinutes(db: Db, date: string): Promis
      WHERE device IN ('phone', 'tablet')
        AND lower(app) IN (${ph.join(", ")})
        AND ${LOCAL_DATE_SQL} = $date::DATE
+       AND ${NEAR_DATE_SQL}
      GROUP BY lower(app)
   `;
   const rows = await db.queryAll<{ app: string; sec: number | bigint }>(sql, bindings);
@@ -329,11 +348,11 @@ export async function computeScreenMinutes(db: Db, date: string): Promise<number
     `
     WITH mac_active AS (
       SELECT COALESCE(SUM(duration_sec),0) sec FROM events
-       WHERE ${NOT_AFK} AND ${LOCAL_DATE_SQL} = $date::DATE
+       WHERE ${NOT_AFK} AND ${LOCAL_DATE_SQL} = $date::DATE AND ${NEAR_DATE_SQL}
     ),
     android AS (
       SELECT COALESCE(SUM(duration_sec),0) sec FROM events
-       WHERE device IN ('phone','tablet') AND watcher='currentwindow' AND ${LOCAL_DATE_SQL} = $date::DATE
+       WHERE device IN ('phone','tablet') AND watcher='currentwindow' AND ${LOCAL_DATE_SQL} = $date::DATE AND ${NEAR_DATE_SQL}
     )
     SELECT (SELECT sec FROM mac_active) + (SELECT sec FROM android) AS sec
     `,
@@ -353,11 +372,12 @@ export async function computeMediaMinutes(db: Db, date: string): Promise<number>
       SELECT ts_start AS s, ts_start + INTERVAL '1 second' * duration_sec AS e
         FROM events
        WHERE ${NOT_AFK} AND ${LOCAL_DATE_SQL} BETWEEN ($date::DATE - 1) AND ($date::DATE + 1)
+         AND ${NEAR_DATE_SQL}
     ),
     win AS (
       SELECT ts_start AS s, ts_start + INTERVAL '1 second' * duration_sec AS e
         FROM events
-       WHERE device='mac' AND watcher='currentwindow' AND ${LOCAL_DATE_SQL} = $date::DATE ${macT3}
+       WHERE device='mac' AND watcher='currentwindow' AND ${LOCAL_DATE_SQL} = $date::DATE AND ${NEAR_DATE_SQL} ${macT3}
     ),
     mac_media AS (
       SELECT COALESCE(SUM(date_diff('second', GREATEST(w.s,a.s), LEAST(w.e,a.e))),0) sec
@@ -365,7 +385,7 @@ export async function computeMediaMinutes(db: Db, date: string): Promise<number>
     ),
     android AS (
       SELECT COALESCE(SUM(duration_sec),0) sec FROM events
-       WHERE device IN ('phone','tablet') AND watcher='currentwindow' AND ${LOCAL_DATE_SQL} = $date::DATE ${andT3}
+       WHERE device IN ('phone','tablet') AND watcher='currentwindow' AND ${LOCAL_DATE_SQL} = $date::DATE AND ${NEAR_DATE_SQL} ${andT3}
     )
     SELECT (SELECT sec FROM mac_media) + (SELECT sec FROM android) AS sec
     `,

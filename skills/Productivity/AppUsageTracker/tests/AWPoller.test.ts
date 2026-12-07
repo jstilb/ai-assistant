@@ -96,7 +96,7 @@ test("dry-run does not write events", async () => {
   expect(Number(count!.n)).toBe(0);
 });
 
-test("re-poll is idempotent (INSERT OR REPLACE on PK)", async () => {
+test("re-poll is idempotent (upsert on the id PK)", async () => {
   await pollDevice({ name: "phone", baseUrl: mockUrl }, db, false);
   await pollDevice({ name: "phone", baseUrl: mockUrl }, db, false);
 
@@ -236,4 +236,121 @@ test("cursor is stable across empty polls — no TZ drift on round-trip", async 
        FROM sync_state WHERE device = 'phone' AND bucket != '_poll_'`,
   );
   expect(after?.iso).toBe(initialCursor);
+});
+
+test("re-poll updates a grown event in place (aw-server heartbeat merge)", async () => {
+  // aw-server merges heartbeats into the newest event, so the same id comes
+  // back with a longer duration. The upsert must keep one row and take the
+  // new duration — without a delete + re-insert in the indexes.
+  const id = 7;
+  const timestamp = "2026-12-04T06:44:11.806000+00:00";
+  let duration = 10;
+  const local = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(req) {
+      const u = new URL(req.url);
+      if (u.pathname === "/api/0/buckets/") {
+        return Response.json({ "aw-watcher-web-chrome": { id: "aw-watcher-web-chrome", type: "web.tab.current" } });
+      }
+      return Response.json([{ id, timestamp, duration, data: { url: "https://example.com", title: "t" } }]);
+    },
+  });
+  try {
+    const dev = { name: "mac" as const, baseUrl: `http://127.0.0.1:${local.port}` };
+    await pollDevice(dev, db, false);
+    duration = 11730.3;
+    await pollDevice(dev, db, false);
+    const rows = await db.queryAll<{ duration_sec: number }>(`SELECT duration_sec FROM events WHERE device = 'mac'`);
+    expect(rows.length).toBe(1);
+    expect(rows[0]?.duration_sec).toBe(11730.3);
+  } finally {
+    local.stop();
+  }
+});
+
+test("schema: events carries no secondary index (only the PK)", async () => {
+  // idx_events_device_ts lost entries and crashed the next write to the
+  // row; the planner never used either index. initSchema must leave none.
+  const idx = await db.queryAll<{ index_name: string }>(
+    `SELECT index_name FROM duckdb_indexes() WHERE table_name = 'events'`,
+  );
+  expect(idx).toEqual([]);
+});
+
+test("initSchema drops the retired events indexes even if old code re-created them", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "aw-poller-v3-"));
+  const path = join(dir, "events.db");
+  try {
+    const old = await Db.open(path);
+    await old.initSchema();
+    await old.run(`CREATE INDEX idx_events_device_ts ON events(device, ts_start)`);
+    await old.run(`CREATE INDEX idx_events_app ON events(app)`);
+    old.close();
+
+    const reopened = await Db.open(path);
+    await reopened.initSchema();
+    const idx = await reopened.queryAll(`SELECT index_name FROM duckdb_indexes() WHERE table_name = 'events'`);
+    reopened.close();
+    expect(idx).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// --- CLI exit code: a device fetch failure must fail the process ---
+
+const AW_POLLER = join(import.meta.dir, "..", "Tools", "AWPoller.ts");
+
+// Async spawn, not spawnSync: the mock servers run in this process, and a
+// blocked event loop would leave them unable to answer.
+async function runPollerCli(macUrl: string, extraEnv: Record<string, string> = {}) {
+  const home = mkdtempSync(join(tmpdir(), "aw-poller-cli-"));
+  try {
+    const proc = Bun.spawn({
+      cmd: [process.execPath, "run", AW_POLLER, "--device=mac"],
+      env: { ...process.env, HOME: home, KAYA_HOME: home, AW_MAC_URL: macUrl, ...extraEnv },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return { code, out: out + err };
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+test("CLI exits non-zero when aw-server is down (connection refused)", async () => {
+  // Grab a free port, then close it so nothing listens there.
+  const probe = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
+  const port = probe.port;
+  probe.stop(true);
+  const r = await runPollerCli(`http://127.0.0.1:${port}`);
+  expect(r.out).toContain("[ERR] mac");
+  expect(r.code).not.toBe(0);
+});
+
+test("CLI exits non-zero when aw-server does not answer before the timeout", async () => {
+  const hung = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Promise<Response>(() => {}), // never answers
+  });
+  try {
+    const r = await runPollerCli(`http://127.0.0.1:${hung.port}`, { AW_FETCH_TIMEOUT_MS: "300" });
+    expect(r.out).toContain("[ERR] mac: timed out after 300 ms");
+    expect(r.code).not.toBe(0);
+  } finally {
+    hung.stop(true);
+  }
+});
+
+test("CLI exits 0 when the Mac poll succeeds", async () => {
+  const r = await runPollerCli(mockUrl);
+  expect(r.out).toContain("[OK] mac");
+  expect(r.code).toBe(0);
 });

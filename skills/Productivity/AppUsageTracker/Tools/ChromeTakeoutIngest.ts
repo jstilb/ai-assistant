@@ -26,6 +26,7 @@ import { defaultKayaHome } from "../../../../lib/core/KayaHome.ts";
 import { type Stats, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Db, logFailure } from "./Db.ts";
+import { alreadyIngested, recordIngested, sha256Of } from "./IngestLedger.ts";
 
 export const TAKEOUT_INBOX = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-inbox`;
 export const TAKEOUT_EXTRACTED = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-extracted`;
@@ -54,6 +55,9 @@ export interface ChromeTakeoutSummary {
   entries_read: number;
   entries_skipped: number;
   rows_inserted: number;
+  /** Files skipped because their exact content was ingested on an earlier
+   *  run (see IngestLedger.ts). */
+  files_unchanged?: number;
   skipped?: string;
   /**
    * Files that failed during this run (parse error / unreadable, or the
@@ -64,11 +68,6 @@ export interface ChromeTakeoutSummary {
    */
   failed_files: { path: string; error: string }[];
 }
-
-/** L1 batching: rows-per-transaction for bulk INSERT OR REPLACE. See
- *  Db.transaction()/runBatched() doc for why this exists (the ~129k
- *  single-row-autocommit SIGTRAP crash). */
-const BATCH_SIZE = 1000;
 
 function extractDomain(url: string): string | null {
   try {
@@ -108,11 +107,36 @@ export function parseChromeTakeoutHistory(parsed: unknown): ParsedTakeoutVisit[]
   return out;
 }
 
-const INSERT_VISIT_SQL = `INSERT OR REPLACE INTO chrome_visits
+const STAGE_COLUMNS = [
+  ["ord", "BIGINT"],
+  ["id", "VARCHAR"],
+  ["url", "VARCHAR"],
+  ["domain", "VARCHAR"],
+  ["title", "VARCHAR"],
+  ["secs", "DOUBLE"],
+  ["cid", "VARCHAR"],
+] as const;
+
+// One upsert for the whole file from the staged rows (Db.stageRows).
+// - Upsert, not INSERT OR REPLACE: a replace deletes and re-inserts the row in
+//   every index (PK, visit_time, domain) and is what bloated events.db. Every
+//   new export repeats the whole older history, so most rows conflict. The id
+//   fixes visit_time and the url fixes domain, so only title and client id can
+//   change; updating just those is in place and touches no index.
+// - One row per id (the last one in the file wins, as the old per-row
+//   REPLACE did): DuckDB refuses to update the same row twice in one statement.
+// - visit_time: to_timestamp returns TIMESTAMPTZ; "AT TIME ZONE 'UTC'" keeps
+//   UTC clock components (the rest of the system reads visit_time as UTC).
+const UPSERT_STAGED_VISITS_SQL = `INSERT INTO chrome_visits
    (id, source, url, domain, title, visit_time, visit_duration_sec, transition, from_visit_id, originator_cache_guid)
- VALUES ($id, 'takeout', $url, $domain, $title,
-         (to_timestamp($secs) AT TIME ZONE 'UTC')::TIMESTAMP,
-         0, 0, 0, $cid)`;
+ SELECT id, 'takeout', url, domain, title,
+        (to_timestamp(secs) AT TIME ZONE 'UTC')::TIMESTAMP,
+        0, 0, 0, cid
+   FROM takeout_visits_stage
+ QUALIFY row_number() OVER (PARTITION BY id ORDER BY ord DESC) = 1
+ ON CONFLICT (id) DO UPDATE SET
+   title = excluded.title,
+   originator_cache_guid = excluded.originator_cache_guid`;
 
 export async function ingestChromeTakeoutFile(db: Db, path: string): Promise<ChromeTakeoutSummary> {
   const summary: ChromeTakeoutSummary = {
@@ -124,8 +148,14 @@ export async function ingestChromeTakeoutFile(db: Db, path: string): Promise<Chr
   };
   await db.initSchema();
   let raw: unknown;
+  let sha: string;
   try {
-    raw = JSON.parse(readFileSync(path, "utf8"));
+    const text = readFileSync(path, "utf8");
+    sha = sha256Of(text);
+    if (await alreadyIngested(db, "ChromeTakeoutIngest", sha)) {
+      return { ...summary, source_files: [], files_unchanged: 1 };
+    }
+    raw = JSON.parse(text);
   } catch (err) {
     await logFailure("ChromeTakeoutIngest", err, { path });
     summary.skipped = `parse error in ${path}`;
@@ -134,24 +164,23 @@ export async function ingestChromeTakeoutFile(db: Db, path: string): Promise<Chr
   const rows = parseChromeTakeoutHistory(raw);
   summary.entries_read = rows.length;
 
-  // L1 batching: one BEGIN/COMMIT per BATCH_SIZE rows instead of one
-  // auto-commit per row — see Db.transaction()/runBatched() doc. Same
-  // INSERT OR REPLACE SQL/params as before (idempotency unaffected); only
-  // the commit granularity changes. If a batch throws, this whole function
-  // throws (summary.rows_inserted is never set to a partial/inflated value)
-  // and the caller (ingestAll) records + continues to the next file.
-  const params = rows.map((r) => ({
-    // DuckDB TIMESTAMP from microseconds. to_timestamp returns TIMESTAMPTZ;
-    // cast via "AT TIME ZONE 'UTC'" so the stored TIMESTAMP holds UTC clock
-    // components (the rest of the system reads visit_time as UTC).
-    id: `takeout:${r.timeUsec}`,
-    url: r.url,
-    domain: r.domain,
-    title: r.title,
-    secs: r.timeUsec / 1_000_000,
-    cid: r.clientId ?? "",
-  }));
-  await db.runBatched(INSERT_VISIT_SQL, params, BATCH_SIZE);
+  // Bulk path: stage every row with the appender, then one upsert, in one
+  // transaction. If it throws, nothing from this file is committed,
+  // summary.rows_inserted is never set, and the caller (ingestAll) records
+  // the file as failed and continues to the next one.
+  await db.stageRows(
+    "takeout_visits_stage",
+    STAGE_COLUMNS,
+    rows.map((r, ord) => [ord, `takeout:${r.timeUsec}`, r.url, r.domain, r.title, r.timeUsec / 1_000_000, r.clientId ?? ""]),
+  );
+  try {
+    await db.transaction(async () => {
+      await db.run(UPSERT_STAGED_VISITS_SQL);
+    });
+  } finally {
+    await db.run(`DROP TABLE IF EXISTS takeout_visits_stage`);
+  }
+  await recordIngested(db, "ChromeTakeoutIngest", sha, path, rows.length);
   summary.rows_inserted = rows.length;
   return summary;
 }
@@ -239,6 +268,7 @@ export async function ingestAll(
     entries_read: 0,
     entries_skipped: 0,
     rows_inserted: 0,
+    files_unchanged: 0,
     failed_files: [],
   };
   await db.initSchema();
@@ -256,6 +286,7 @@ export async function ingestAll(
       summary.entries_read += sub.entries_read;
       summary.entries_skipped += sub.entries_skipped;
       summary.rows_inserted += sub.rows_inserted;
+      summary.files_unchanged = (summary.files_unchanged ?? 0) + (sub.files_unchanged ?? 0);
     } catch (err) {
       await logFailure("ChromeTakeoutIngest", err, { path: p });
       summary.failed_files.push({ path: p, error: err instanceof Error ? err.message : String(err) });
@@ -272,7 +303,7 @@ async function main(): Promise<void> {
       console.log(`[SKIP] ChromeTakeoutIngest: ${summary.skipped}`);
     } else {
       console.log(
-        `ChromeTakeoutIngest: ${summary.rows_inserted}/${summary.entries_read} visits from ${summary.source_files.length} file(s)`,
+        `ChromeTakeoutIngest: ${summary.rows_inserted}/${summary.entries_read} visits from ${summary.source_files.length} file(s); ${summary.files_unchanged ?? 0} unchanged file(s) skipped`,
       );
     }
     if (summary.failed_files.length > 0) {

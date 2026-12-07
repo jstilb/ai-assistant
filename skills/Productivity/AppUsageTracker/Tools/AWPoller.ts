@@ -9,11 +9,11 @@
  *   2. on USB plug-in for phone/tablet via PhoneAutoPoll.ts (com.kaya.aw-phone-autopoll)
  *   3. on-demand for all devices via `/media sync` (bin/sync-now.sh)
  * The mac thus only refreshes nightly + on-demand; a Freshness "mac stale" at
- * mid-day is expected, not a broken job. Idempotent (INSERT OR REPLACE on PK);
+ * mid-day is expected, not a broken job. Idempotent (upsert on the id PK);
  * incremental (queries ?start=<last_event_ts>).
  *
- * Failure isolation: one device unreachable does NOT stop the others. Errors
- * are logged to MEMORY/MONITORING/failure-log.jsonl AND written to
+ * Failure isolation: one device unreachable does NOT stop the others, but
+ * the process exits 1 if any polled device failed. Errors are logged to MEMORY/MONITORING/failure-log.jsonl AND written to
  * sync_state.last_error so Freshness.ts can surface them.
  *
  * Flags:
@@ -64,7 +64,51 @@ export interface PollSummary {
   skipped?: string;
 }
 
-const FETCH_TIMEOUT_MS = 10_000;
+/** Per-request timeout. Measured on the Mac: aw-server answers
+ *  /api/0/buckets/ in 0.8-1.5 s warm (2026-12-05) but took 40 s cold
+ *  (2026-11-18, after a wake). The old 10 s cap aborted the cold request, so
+ *  the Mac poll failed. 60 s covers the cold case with margin; the nightly
+ *  step budget (bin/nightly-pipeline.sh) is sized above it. Override with
+ *  AW_FETCH_TIMEOUT_MS (tests use a short value). */
+export const FETCH_TIMEOUT_MS = Number(process.env.AW_FETCH_TIMEOUT_MS) > 0 ? Number(process.env.AW_FETCH_TIMEOUT_MS) : 60_000;
+
+const EVENT_STAGE_COLUMNS = [
+  ["ord", "BIGINT"],
+  ["id", "VARCHAR"],
+  ["device", "VARCHAR"],
+  ["bucket", "VARCHAR"],
+  ["watcher", "VARCHAR"],
+  ["app", "VARCHAR"],
+  ["title", "VARCHAR"],
+  ["url", "VARCHAR"],
+  ["audible", "BOOLEAN"],
+  ["ts", "VARCHAR"],
+  ["dur", "DOUBLE"],
+  ["raw", "VARCHAR"],
+] as const;
+
+/** One upsert for a bucket's staged events (Db.stageRows).
+ *  - NOT `INSERT OR REPLACE`: in DuckDB a replace deletes and re-inserts the
+ *    row in EVERY index on the table. When a secondary index has lost an
+ *    entry (seen 11-14..12-05 on the old idx_events_device_ts), that delete
+ *    raises "Failed to delete all rows from index" and invalidates the whole
+ *    database. A conflict update that SETs only non-key columns is an
+ *    in-place update: no index is touched. Columns left out (device, bucket,
+ *    ts_start, app) are fixed for a given id.
+ *  - One row per id (DuckDB refuses to update a row twice in one statement).
+ *  - Bulk, not one statement per event: see Db.stageRows. */
+const UPSERT_STAGED_EVENTS_SQL = `INSERT INTO events
+   (id, device, bucket, watcher, app, title, url, audible, ts_start, duration_sec, raw_json)
+   SELECT id, device, bucket, watcher, app, title, url, audible, ts::TIMESTAMP, dur, raw
+     FROM aw_events_stage
+   QUALIFY row_number() OVER (PARTITION BY id ORDER BY ord DESC) = 1
+   ON CONFLICT (id) DO UPDATE SET
+     watcher = excluded.watcher,
+     title = excluded.title,
+     url = excluded.url,
+     audible = excluded.audible,
+     duration_sec = excluded.duration_sec,
+     raw_json = excluded.raw_json`;
 
 async function fetchJson<T>(url: string): Promise<T> {
   const ctrl = new AbortController();
@@ -73,6 +117,11 @@ async function fetchJson<T>(url: string): Promise<T> {
     const res = await fetch(url, { signal: ctrl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} on ${url}`);
     return (await res.json()) as T;
+  } catch (err) {
+    // A bare "The operation was aborted." said nothing about which call or
+    // why; name the URL and the timeout.
+    if (ctrl.signal.aborted) throw new Error(`timed out after ${FETCH_TIMEOUT_MS} ms on ${url}`);
+    throw err;
   } finally {
     clearTimeout(t);
   }
@@ -177,55 +226,59 @@ export async function pollDevice(dev: DeviceConfig, db: Db, dryRun: boolean): Pr
       continue;
     }
 
-    // AW returns events newest-first. Insert all; track newest timestamp.
-    // Use Date.parse() rather than string compare — `since` from DB lacks the
+    // AW returns events newest-first. Track the newest timestamp with
+    // Date.parse() rather than string compare — `since` from DB lacks the
     // 'Z' suffix that AW's `ev.timestamp` carries, so `ev.timestamp > since`
     // would lexically compare unevenly and could fail to advance newestTs.
     let newestTs = since;
     let newestMs = Date.parse(since);
-    for (const ev of events) {
-      // PK includes ev.timestamp to survive aw-server local DB wipes — if
-      // aw-server reinstalls, event IDs reset to 1 and would otherwise collide
-      // with pre-wipe rows. The accompanying schema v1 migration appends
-      // ts_start to every legacy row so re-fetched events line up.
-      const id = `${dev.name}:${bucketId}:${ev.id ?? "x"}:${ev.timestamp}`;
-      const data = ev.data ?? {};
-      await db.run(
-        `INSERT OR REPLACE INTO events
-         (id, device, bucket, watcher, app, title, url, audible, ts_start, duration_sec, raw_json)
-         VALUES ($id, $device, $bucket, $watcher, $app, $title, $url, $audible, $ts::TIMESTAMP, $dur, $raw)`,
-        {
-          id,
-          device: dev.name,
-          bucket: bucketId,
-          watcher: bucketInfo.type ?? "",
-          app: (data.app ?? data.application ?? null) as string | null,
-          title: (data.title ?? null) as string | null,
-          url: (data.url ?? null) as string | null,
-          audible: (data.audible ?? null) as boolean | null,
-          ts: ev.timestamp,
-          dur: Number(ev.duration),
-          raw: JSON.stringify(ev),
-        },
-      );
-      summary.events_inserted++;
+    const rows = events.map((ev, ord) => {
       const evMs = Date.parse(ev.timestamp);
       if (Number.isFinite(evMs) && evMs > newestMs) {
         newestMs = evMs;
         newestTs = ev.timestamp;
       }
-    }
+      // PK includes ev.timestamp to survive aw-server local DB wipes — if
+      // aw-server reinstalls, event IDs reset to 1 and would otherwise collide
+      // with pre-wipe rows. The accompanying schema v1 migration appends
+      // ts_start to every legacy row so re-fetched events line up.
+      const data = ev.data ?? {};
+      return [
+        ord,
+        `${dev.name}:${bucketId}:${ev.id ?? "x"}:${ev.timestamp}`,
+        dev.name,
+        bucketId,
+        bucketInfo.type ?? "",
+        (data.app ?? data.application ?? null) as string | null,
+        (data.title ?? null) as string | null,
+        (data.url ?? null) as string | null,
+        typeof data.audible === "boolean" ? data.audible : null,
+        ev.timestamp,
+        Number(ev.duration),
+        JSON.stringify(ev),
+      ] as const;
+    });
 
-    await db.run(
-      `INSERT OR REPLACE INTO sync_state (device, bucket, last_event_ts, last_sync_ok, last_error)
-       VALUES ($device, $bucket, $newest::TIMESTAMP, $now::TIMESTAMP, NULL)`,
-      {
-        device: dev.name,
-        bucket: bucketId,
-        newest: newestTs,
-        now: new Date().toISOString(),
-      },
-    );
+    // The bucket's events and its cursor commit together, in one
+    // transaction: a failure (or a kill) leaves both at the old state, and
+    // the next poll refetches from the old cursor. Before, each row was its
+    // own auto-commit and the cursor came last.
+    await db.stageRows("aw_events_stage", EVENT_STAGE_COLUMNS, rows);
+    await db.transaction(async () => {
+      await db.run(UPSERT_STAGED_EVENTS_SQL);
+      await db.run(
+        `INSERT OR REPLACE INTO sync_state (device, bucket, last_event_ts, last_sync_ok, last_error)
+         VALUES ($device, $bucket, $newest::TIMESTAMP, $now::TIMESTAMP, NULL)`,
+        {
+          device: dev.name,
+          bucket: bucketId,
+          newest: newestTs,
+          now: new Date().toISOString(),
+        },
+      );
+    });
+    await db.run(`DROP TABLE IF EXISTS aw_events_stage`);
+    summary.events_inserted += rows.length;
   }
 
   // Clear any stale '_poll_' error row from a previous failed poll —
@@ -278,6 +331,12 @@ async function main(argv: string[]): Promise<void> {
         });
       }
     }
+
+    // Any device that failed makes the run fail: the nightly pipeline and
+    // cron health read the exit code, and a Mac fetch failure used to print
+    // "[ERR] mac: ..." and still exit 0. A skipped (unconfigured) device is
+    // ok=true and does not count.
+    if (results.some((r) => !r.ok)) process.exitCode = 1;
 
     if (json) {
       console.log(JSON.stringify({ dryRun, results }, null, 2));

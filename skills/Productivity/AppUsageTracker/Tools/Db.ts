@@ -18,11 +18,84 @@ import { logFailure as _coreLogFailure } from "../../../../lib/core/FailureLog.t
 
 const SCHEMA_PATH = join(import.meta.dir, "..", "db", "schema.sql");
 
+/**
+ * Secondary indexes on events, retired 2026-12. The planner never used them
+ * (EXPLAIN shows sequential scans for every events query), and
+ * idx_events_device_ts lost entries more than once: the next write to such a
+ * row raised "Failed to delete all rows from index" and invalidated the
+ * database, failing AWPoller every night 11-14..12-05. Dropping a damaged
+ * index works and needs no rebuild of the table.
+ */
+export const RETIRED_INDEXES = ["idx_events_device_ts", "idx_events_app"] as const;
+
+/**
+ * Graceful stop for a DuckDB writer.
+ *
+ * The nightly pipeline bounds each step with `timeout`, which sends SIGTERM
+ * and, if the step is still alive after --kill-after, SIGKILL. Bun's default
+ * SIGTERM action ends the process on the spot, mid-statement, with the file
+ * open; a killed writer is the suspected start of the 11-13 index damage.
+ * Instead, the first SIGTERM/SIGINT: interrupts the statement each open
+ * read-write Db is running (its transaction rolls back), makes every later
+ * statement throw, and lets the tool's own `finally { db.close() }` close the
+ * file. If the process has not exited after STOP_GRACE_MS it closes what is
+ * still open and exits 143 itself, well before the pipeline's SIGKILL.
+ */
+const STOP_GRACE_MS = 20_000;
+const openWriters = new Set<Db>();
+let stopSignal: string | null = null;
+
+export class DbStoppedError extends Error {
+  constructor(signal: string) {
+    super(`events.db writer stopped by ${signal}: statement not run`);
+    this.name = "DbStoppedError";
+  }
+}
+
+function onStopSignal(signal: string): void {
+  if (stopSignal) return;
+  stopSignal = signal;
+  process.exitCode = 143;
+  console.error(`[Db] ${signal}: interrupting ${openWriters.size} events.db writer(s) and closing cleanly`);
+  for (const db of openWriters) db.interrupt();
+  const t = setTimeout(() => {
+    for (const db of [...openWriters]) {
+      try {
+        db.close();
+      } catch {
+        // intentionally silent: best-effort close on the way out; exiting
+        // is the point, and a close error has nowhere useful to go.
+      }
+    }
+    process.exit(143);
+  }, STOP_GRACE_MS);
+  t.unref();
+}
+
+let stopHandlersInstalled = false;
+function installStopHandlers(): void {
+  if (stopHandlersInstalled) return;
+  stopHandlersInstalled = true;
+  process.on("SIGTERM", () => onStopSignal("SIGTERM"));
+  process.on("SIGINT", () => onStopSignal("SIGINT"));
+}
+
 export class Db {
+  private closed = false;
+
   constructor(
     private readonly conn: DuckDBConnection,
     private readonly instance: DuckDBInstanceT,
   ) {}
+
+  /** Abort the statement running on this connection (graceful stop). */
+  interrupt(): void {
+    this.conn.interrupt();
+  }
+
+  private guard(): void {
+    if (stopSignal && openWriters.has(this)) throw new DbStoppedError(stopSignal);
+  }
 
   static async open(dbPath: string = CONFIG.dbPath): Promise<Db> {
     const dir = dirname(dbPath);
@@ -32,7 +105,10 @@ export class Db {
     // subprocess against the same DB file.
     const instance = await DuckDBInstance.create(dbPath);
     const conn = await instance.connect();
-    return new Db(conn, instance);
+    const db = new Db(conn, instance);
+    installStopHandlers();
+    openWriters.add(db);
+    return db;
   }
 
   /**
@@ -58,6 +134,10 @@ export class Db {
       await this.conn.run(stmt);
     }
     await this.runMigrations();
+    // Retired indexes go on EVERY open, not behind a schema_version gate:
+    // code from before the retirement re-creates them from its schema.sql,
+    // and a one-time migration would never drop them again.
+    for (const idx of RETIRED_INDEXES) await this.conn.run(`DROP INDEX IF EXISTS ${idx}`);
   }
 
   /**
@@ -117,6 +197,7 @@ export class Db {
   }
 
   async run(sql: string, params?: Record<string, unknown>): Promise<void> {
+    this.guard();
     if (params) await this.conn.run(sql, params as Record<string, DuckDBValue>);
     else await this.conn.run(sql);
   }
@@ -134,6 +215,7 @@ export class Db {
    * below) removes ~129k of the ~129,322 commits that exposed the crash.
    */
   async transaction<T>(fn: () => Promise<T>): Promise<T> {
+    this.guard();
     await this.conn.run("BEGIN TRANSACTION");
     let result: T;
     try {
@@ -167,13 +249,54 @@ export class Db {
       const batch = rows.slice(i, i + batchSize);
       await this.transaction(async () => {
         for (const params of batch) {
+          this.guard();
           await this.conn.run(sql, params as Record<string, DuckDBValue>);
         }
       });
     }
   }
 
+  /**
+   * Load `rows` into a fresh TEMP table `name` through DuckDB's appender:
+   * one bulk load, not one statement per row. Callers then upsert with a
+   * single `INSERT ... SELECT FROM name ... ON CONFLICT` and drop the table.
+   *
+   * WHY: ChromeTakeoutIngest / YouTubeIngest ran one parameterized statement
+   * per row (~170k for the Chrome exports): minutes of round trips, the bulk
+   * of a nightly step that hit its budget. Thousands of back-to-back calls
+   * also exposed a bun/N-API fault: on 12-05 one AWPoller call's promise
+   * never settled (process idle, file held) until SIGTERM. Values must match
+   * the column types: string for VARCHAR, number for DOUBLE and BIGINT,
+   * boolean for BOOLEAN, or null.
+   */
+  async stageRows(
+    name: string,
+    columns: ReadonlyArray<readonly [string, "VARCHAR" | "DOUBLE" | "BIGINT" | "BOOLEAN"]>,
+    rows: ReadonlyArray<ReadonlyArray<string | number | boolean | null>>,
+  ): Promise<void> {
+    this.guard();
+    await this.conn.run(`CREATE OR REPLACE TEMP TABLE ${name} (${columns.map(([c, t]) => `${c} ${t}`).join(", ")})`);
+    const app = await this.conn.createAppender(name, "main", "temp");
+    try {
+      for (const row of rows) {
+        columns.forEach(([, type], i) => {
+          const v = row[i];
+          if (v === null || v === undefined) app.appendNull();
+          else if (type === "VARCHAR") app.appendVarchar(String(v));
+          else if (type === "DOUBLE") app.appendDouble(Number(v));
+          else if (type === "BOOLEAN") app.appendBoolean(Boolean(v));
+          else app.appendBigInt(BigInt(v));
+        });
+        app.endRow();
+      }
+      app.flushSync();
+    } finally {
+      app.closeSync();
+    }
+  }
+
   async queryAll<T = Record<string, unknown>>(sql: string, params?: Record<string, unknown>): Promise<T[]> {
+    this.guard();
     const reader = params
       ? await this.conn.runAndReadAll(sql, params as Record<string, DuckDBValue>)
       : await this.conn.runAndReadAll(sql);
@@ -186,6 +309,9 @@ export class Db {
   }
 
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    openWriters.delete(this);
     // Both must be released. disconnectSync alone leaves the underlying
     // DuckDBInstance open, which keeps the OS file lock — fatal for any other
     // process that needs read-write access (poller, classifier, MetricCalc).

@@ -119,3 +119,45 @@ test("runBatched(): a bad row in a LATER batch does not roll back an EARLIER alr
   // batch1 (rows 1,2) committed; batch2 (rows 3,4) rolled back entirely.
   expect(ids).toEqual(["takeout:1", "takeout:2"]);
 });
+
+test("graceful stop: SIGTERM interrupts a writer mid-transaction, rolls back, closes, exits 143", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "aw-db-stop-"));
+  const path = join(dir, "events.db");
+  try {
+    const child = Bun.spawn({
+      cmd: [process.execPath, "run", join(import.meta.dir, "fixtures", "slow-writer.ts"), path],
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const reader = child.stdout.getReader();
+    let out = "";
+    while (!out.includes("READY")) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      out += new TextDecoder().decode(value);
+    }
+    await Bun.sleep(300);
+    const t0 = Date.now();
+    child.kill("SIGTERM");
+    const code = await child.exited;
+    const stopMs = Date.now() - t0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      out += new TextDecoder().decode(value);
+    }
+    // The tool's own catch ran: the stop was graceful, not a kill.
+    expect(out).toMatch(/STOPPED: (Error|DbStoppedError)/);
+    expect(code).toBe(143);
+    expect(stopMs).toBeLessThan(10_000); // well inside timeout's --kill-after
+
+    // The file reopens cleanly: the committed marker row is there, and the
+    // interrupted transaction left nothing behind.
+    const after = await Db.open(path);
+    const rows = await after.queryAll<{ i: number | bigint }>(`SELECT i FROM t`);
+    after.close();
+    expect(rows.map((r) => Number(r.i))).toEqual([-1]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30_000);

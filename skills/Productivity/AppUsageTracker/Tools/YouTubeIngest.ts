@@ -36,6 +36,7 @@ import { defaultKayaHome } from "../../../../lib/core/KayaHome.ts";
 import { type Stats, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Db, logFailure } from "./Db.ts";
+import { alreadyIngested, recordIngested, sha256Of } from "./IngestLedger.ts";
 
 export const YOUTUBE_INBOX = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-inbox`;
 export const YOUTUBE_EXTRACTED = `${defaultKayaHome()}/MEMORY/AppUsage/youtube-takeout-extracted`;
@@ -62,6 +63,9 @@ export interface YouTubeIngestSummary {
   entries_read: number;
   entries_skipped: number;
   rows_inserted: number;
+  /** Files skipped because their exact content was ingested on an earlier
+   *  run (see IngestLedger.ts). */
+  files_unchanged: number;
   skipped?: string;
 }
 
@@ -222,31 +226,42 @@ export function parseWatchHistoryHtml(html: string): ParsedHtmlEntry[] {
   return out;
 }
 
-async function insertHistoryRow(
-  db: Db,
-  params: {
-    ts: string;
-    videoId: string;
-    title: string | null;
-    channel: string | null;
-    channelUrl: string | null;
-    sourceExport: string;
-  },
-): Promise<void> {
-  await db.run(
-    `INSERT OR REPLACE INTO youtube_history
-       (ts, video_id, title, channel, channel_url, source_export)
-     VALUES ($ts::TIMESTAMP, $vid, $title, $channel, $channelUrl, $src)`,
-    {
-      ts: params.ts,
-      vid: params.videoId,
-      title: params.title,
-      channel: params.channel,
-      channelUrl: params.channelUrl,
-      src: params.sourceExport,
-    },
-  );
+interface HistoryRowParams {
+  ts: string;
+  vid: string;
+  title: string | null;
+  channel: string | null;
+  channelUrl: string | null;
+  src: string;
 }
+
+const STAGE_COLUMNS = [
+  ["ord", "BIGINT"],
+  ["ts", "VARCHAR"],
+  ["vid", "VARCHAR"],
+  ["title", "VARCHAR"],
+  ["channel", "VARCHAR"],
+  ["channel_url", "VARCHAR"],
+  ["src", "VARCHAR"],
+] as const;
+
+// One upsert per file from the staged rows (Db.stageRows).
+// - Upsert, not INSERT OR REPLACE: a replace deletes and re-inserts the row
+//   in all three indexes (PK, video_id, ts) for every row of every export.
+//   The PK (ts, video_id) is the identity; only the display fields can
+//   change, and updating just those is in place and touches no index.
+// - One row per key (the last one in the file wins, as the old per-row
+//   REPLACE did): DuckDB refuses to update the same row twice in one statement.
+const UPSERT_STAGED_HISTORY_SQL = `INSERT INTO youtube_history
+       (ts, video_id, title, channel, channel_url, source_export)
+     SELECT ts::TIMESTAMP, vid, title, channel, channel_url, src
+       FROM youtube_history_stage
+     QUALIFY row_number() OVER (PARTITION BY ts::TIMESTAMP, vid ORDER BY ord DESC) = 1
+     ON CONFLICT (ts, video_id) DO UPDATE SET
+       title = excluded.title,
+       channel = excluded.channel,
+       channel_url = excluded.channel_url,
+       source_export = excluded.source_export`;
 
 async function processFile(
   db: Db,
@@ -257,27 +272,52 @@ async function processFile(
   const raw = readFileSync(historyPath, "utf8");
   const sourceExport = `takeout:${basename(historyPath)}`;
 
+  // Skip a file whose exact bytes were ingested before (IngestLedger.ts).
+  const sha = sha256Of(raw);
+  if (await alreadyIngested(db, "YouTubeIngest", sha)) {
+    summary.files_unchanged++;
+    return;
+  }
+  // Rows are bulk-loaded and upserted in one statement, not one per row.
+  const rows: HistoryRowParams[] = [];
+  const commit = async (): Promise<void> => {
+    await db.stageRows(
+      "youtube_history_stage",
+      STAGE_COLUMNS,
+      rows.map((r, ord) => [ord, r.ts, r.vid, r.title, r.channel, r.channelUrl, r.src]),
+    );
+    try {
+      await db.transaction(async () => {
+        await db.run(UPSERT_STAGED_HISTORY_SQL);
+      });
+    } finally {
+      await db.run(`DROP TABLE IF EXISTS youtube_history_stage`);
+    }
+    summary.rows_inserted += rows.length;
+    // A --since run ingests only part of the file: do not mark it done.
+    if (!sinceUnix) await recordIngested(db, "YouTubeIngest", sha, historyPath, rows.length);
+  };
+
   // HTML branch — Takeout occasionally delivers watch-history.html instead
   // of .json. Detected by extension, with a content sniff as backup.
   if (historyPath.toLowerCase().endsWith(".html") || raw.trimStart().startsWith("<")) {
     summary.source_files.push(historyPath);
-    const rows = parseWatchHistoryHtml(raw);
-    for (const r of rows) {
+    for (const r of parseWatchHistoryHtml(raw)) {
       summary.entries_read++;
       if (sinceUnix && r.ts < sinceUnix) {
         summary.entries_skipped++;
         continue;
       }
-      await insertHistoryRow(db, {
+      rows.push({
         ts: r.ts.toISOString(),
-        videoId: r.videoId,
+        vid: r.videoId,
         title: r.title,
         channel: r.channel,
         channelUrl: r.channelUrl,
-        sourceExport,
+        src: sourceExport,
       });
-      summary.rows_inserted++;
     }
+    await commit();
     return;
   }
 
@@ -337,16 +377,16 @@ async function processFile(
     }
 
     const sub0 = entry.subtitles?.[0];
-    await insertHistoryRow(db, {
+    rows.push({
       ts: ts.toISOString(),
-      videoId,
+      vid: videoId,
       title: cleanTitle(entry.title),
       channel: sub0?.name ?? null,
       channelUrl: sub0?.url ?? null,
-      sourceExport,
+      src: sourceExport,
     });
-    summary.rows_inserted++;
   }
+  await commit();
 }
 
 /**
@@ -432,6 +472,7 @@ export async function ingestTakeoutHistory(opts: YouTubeIngestOpts): Promise<You
     entries_read: 0,
     entries_skipped: 0,
     rows_inserted: 0,
+    files_unchanged: 0,
   };
   await opts.db.initSchema();
 
@@ -473,7 +514,7 @@ async function main(argv: string[]): Promise<void> {
       const tag = summary.skipped ? "SKIP" : "OK";
       const detail = summary.skipped
         ? summary.skipped
-        : `${summary.rows_inserted}/${summary.entries_read} rows from ${summary.source_files.length} file(s); ${summary.entries_skipped} skipped`;
+        : `${summary.rows_inserted}/${summary.entries_read} rows from ${summary.source_files.length} file(s); ${summary.entries_skipped} skipped; ${summary.files_unchanged} unchanged file(s) skipped`;
       console.log(`[${tag}] YouTubeIngest: ${detail}`);
     }
   } finally {

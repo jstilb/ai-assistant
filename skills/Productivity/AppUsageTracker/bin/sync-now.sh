@@ -21,7 +21,8 @@ TIMEOUT_BIN="${TIMEOUT_BIN:-$([ -x /opt/homebrew/bin/timeout ] && echo /opt/home
 step() {
   local name="$1"
   local secs="$2"; shift 2
-  "$TIMEOUT_BIN" --kill-after=10s "${secs}" "$@"
+  # 30s after SIGTERM: room for a DuckDB writer to stop gracefully (Tools/Db.ts).
+  "$TIMEOUT_BIN" --kill-after=30s "${secs}" "$@"
   local rc=$?
   if [ "$rc" -ne 0 ]; then
     if [ "$rc" -eq 124 ]; then
@@ -32,7 +33,7 @@ step() {
   fi
 }
 
-step "AWPoller"            60  bun "$DIR/Tools/AWPoller.ts"
+step "AWPoller"            120 bun "$DIR/Tools/AWPoller.ts"
 step "ChromeIngest"        30  bun "$DIR/Tools/ChromeIngest.ts"
 step "ChromeTakeoutIngest" 60  bun "$DIR/Tools/ChromeTakeoutIngest.ts"
 step "ChromeClassifier"    90  bun "$DIR/Tools/ChromeClassifier.ts"

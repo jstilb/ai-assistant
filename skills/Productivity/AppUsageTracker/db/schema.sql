@@ -14,8 +14,11 @@ CREATE TABLE IF NOT EXISTS events (
   duration_sec    DOUBLE NOT NULL,
   raw_json        VARCHAR                         -- full event payload, for audit/replay
 );
-CREATE INDEX IF NOT EXISTS idx_events_device_ts ON events(device, ts_start);
-CREATE INDEX IF NOT EXISTS idx_events_app ON events(app);
+-- No secondary indexes on events (retired 2026-12; Db.ts RETIRED_INDEXES drops them on open): DuckDB's
+-- planner never used them (every events query is a sequential scan with
+-- zonemap pruning), and idx_events_device_ts kept losing entries, which made
+-- AWPoller's next write to that row crash with "Failed to delete all rows
+-- from index" and invalidate the database (11-14..12-05).
 
 CREATE TABLE IF NOT EXISTS sync_state (
   device          VARCHAR NOT NULL,
@@ -170,3 +173,16 @@ CREATE TABLE IF NOT EXISTS youtube_deletions (
 CREATE INDEX IF NOT EXISTS idx_yt_deletions_run     ON youtube_deletions(run_id);
 CREATE INDEX IF NOT EXISTS idx_yt_deletions_video   ON youtube_deletions(video_id);
 CREATE INDEX IF NOT EXISTS idx_yt_deletions_surface ON youtube_deletions(surface);
+
+-- ingested_files: one row per Takeout file a tool has ingested, keyed by the
+-- file's content hash. ChromeTakeoutIngest and YouTubeIngest skip a file
+-- whose hash is already here, so the inbox's old exports are not re-parsed
+-- and re-written every night (that took 270-900 s and hit step budgets).
+CREATE TABLE IF NOT EXISTS ingested_files (
+  tool            VARCHAR NOT NULL,        -- 'ChromeTakeoutIngest' | 'YouTubeIngest'
+  sha256          VARCHAR NOT NULL,
+  path            VARCHAR NOT NULL,        -- first path seen with this content
+  rows            BIGINT NOT NULL,
+  ingested_at     TIMESTAMP NOT NULL,
+  PRIMARY KEY (tool, sha256)
+);
