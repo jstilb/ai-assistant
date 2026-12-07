@@ -10,10 +10,6 @@ Produces a development-ready UX Spec for a browser or native surface: per-screen
 
 A UX Spec is the tech-agnostic experience specification — the "how it works / why / where." It hands a **Screen Inventory** and **Screen×State Matrix** to the UISpec skill, which renders the visual spec. These two specs are organized **per screen** so a downstream AI builder (v0, Cursor, AutonomousWork) can consume each screen section in isolation.
 
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 | Trigger | Workflow |
