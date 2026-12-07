@@ -8,10 +8,6 @@ description: Mirror private ~/.claude/ codebase to the public [user]/ai-assistan
 Continuously mirrors the private `~/.claude/` codebase to the public `[user]/ai-assistant` GitHub repo.
 Runs a three-pass sanitization pipeline to ensure no personal data, secrets, or absolute paths leak.
 
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 | Trigger | Workflow |
