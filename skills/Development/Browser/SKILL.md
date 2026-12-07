@@ -284,15 +284,9 @@ await browser.close()
 
 ---
 
-## Voice Notification
-
-→ Use `notifySync()` from `lib/core/NotificationService.ts`
-
----
-
 ## VERIFY Phase Integration
 
-**MANDATORY for verifying web changes:**
+**For verifying web changes:**
 
 ```bash
 # Before claiming any web change is "live" or "working":
@@ -470,18 +464,7 @@ bun run ~/.claude/skills/Development/Browser/Tools/Stagehand.ts --session browse
 
 ### LLM Configuration
 
-Default: Gemini Flash (cheapest, fastest). Configure in `~/.claude/settings.json`:
-
-```json
-{
-  "stagehand": {
-    "provider": "gemini",
-    "model": "gemini-2.0-flash",
-    "fallbackProvider": "anthropic",
-    "fallbackModel": "claude-3-5-sonnet-latest"
-  }
-}
-```
+Default: Gemini Flash (cheapest, fastest), with an Anthropic fallback. The defaults live in `getStagehandConfig()` in `Tools/Stagehand.ts`; override them under `stagehand` in `~/.claude/settings.json` (see Customization below).
 
 API keys from `~/.claude/secrets.json` (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`).
 
