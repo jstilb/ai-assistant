@@ -324,7 +324,7 @@ apy -b "/path/to/anki" info
 
 ---
 
-## Voice Notification
+## Notifications
 
 - addCard success: "Card added to {deck}"
 - syncAnki success: "Anki synced with AnkiWeb"
