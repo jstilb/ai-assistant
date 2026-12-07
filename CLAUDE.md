@@ -16,7 +16,7 @@ Write all explanations to Jm (answers, summaries, status reports, plans) in ASD-
 
 Code, commands, file paths, identifiers and quoted text stay verbatim.
 
-## LifeOS Capture Routing — HIGH PRIORITY
+## LifeOS Capture Routing
 
 Capture-shaped input (past-tense experience + rating, habit verb, lead count, idea candidate, task imperative, insight/reflection/calendar phrasing) routes through `skills/Productivity/LifeOS/Capture/Router.ts` (invoke the `LifeOS` skill) **before** any Auto Memory decision, in every session type. Auto Memory holds durable facts about Jm (role, preferences, projects), not point-in-time experiences — those belong in the POS logs (food_log, habit_log, lead_log, …). A durable fact inside a capture may also go to Auto Memory, after the Router write. Voice transcripts are gated upstream by `CaptureGate.ts`.
 
