@@ -6,13 +6,11 @@ description: Multi-mode research and content analysis. USE WHEN research, find i
 
 Comprehensive research, analysis, and content extraction system.
 
-## MANDATORY: URL Verification
+## URL Verification
 
-**READ:** `UrlVerificationProtocol.md` - Every URL must be verified before delivery.
+**READ:** `UrlVerificationProtocol.md` - verify every URL before delivery, because research agents invent URLs and a broken link makes the whole report untrustworthy.
 
-Research agents hallucinate URLs. A single broken link is a catastrophic failure.
-
-## MANDATORY: Confidence Scoring
+## Confidence Scoring
 
 **READ:** `ConfidenceScoring.md` - Every research output must include confidence levels and source tier attribution.
 
@@ -20,15 +18,11 @@ Every finding gets a confidence badge (HIGH/MEDIUM/LOW) based on source count, a
 
 ---
 
-## Voice Notification
-
-→ Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 Route to the appropriate workflow based on the request.
 
-**CRITICAL:** For due diligence, company/person background checks, or vetting -> **INVOKE Data/WebAssessment's OSINT workflow INSTEAD**
+For due diligence, company/person background checks, or vetting, use Data/WebAssessment's OSINT workflow instead of this skill.
 
 ### Research Depth
 Disambiguation: token budget and time — Quick <2min / Standard <10min / Extensive <30min.
@@ -78,7 +72,7 @@ Disambiguation: transforming existing content vs. generating new research.
 
 ### Uses
 - **be-creative** - deep thinking for extract alpha
-- **Data/WebAssessment OSINT workflow** - MANDATORY for company/people comprehensive research
+- **Data/WebAssessment OSINT workflow** - for comprehensive company/people research
 - **BrightData MCP** - CAPTCHA solving, advanced scraping
 - **Apify MCP** - RAG browser, specialized site scrapers
 
