@@ -22,20 +22,6 @@ Complete Dungeon Master support for D&D 5th Edition (2014 rules). 12 tools spann
 
 ---
 
-## Voice Notification
-
-Use `notifySync()` from `~/.claude/lib/core/NotificationService.ts` on major completions:
-
-- Monster generated: `"Frost Wyrm generated at Challenge Rating 12"`
-- Encounter designed: `"Hard encounter designed with 4 monsters for 3200 XP"`
-- Session prep complete: `"Session 5 prep complete with 2 encounters and 4 NPCs"`
-- Homebrew validated: `"Gravity Well spell validated as balanced"`
-- Campaign created: `"New campaign Curse of Strahd created"`
-- World built: `"Kingdom of Morthaven built with 5 locations and 6 NPCs"`
-- Art generated: `"Portrait and token art generated for Dreadlord Veranthos"`
-
----
-
 ## Workflow Routing
 
 | Trigger | Workflow | Mode |
