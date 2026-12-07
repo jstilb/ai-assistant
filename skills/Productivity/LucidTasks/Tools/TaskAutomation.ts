@@ -399,14 +399,38 @@ function runOverdueReschedule(
   };
 }
 
+/** Default task priority (TaskDB schema + SQL DEFAULT). */
+const DEFAULT_PRIORITY = 2;
+
+/** Event actors that are automation, not a person. Any other actor (user, board, ...) is a person. */
+const MACHINE_ACTORS = new Set(["cron", "ai", "system", "repair", "backfill"]);
+
+/**
+ * True when a person chose this task's priority, so automation must not
+ * overwrite it. A non-default priority counts as person-set (the "created"
+ * event does not record fields, and auto-extract only ever writes onto
+ * tasks it has not touched yet); a default priority counts as person-set
+ * when any non-machine event changed `priority` (e.g. p1 -> p2 on the board).
+ * 11-24: auto-extract had turned 3 person-set p1 tasks into p2.
+ */
+export function isPriorityPersonSet(db: ReturnType<typeof getTaskDB>, task: Task): boolean {
+  if (task.priority !== DEFAULT_PRIORITY) return true;
+  const events = db.listTaskEvents({ taskId: task.id });
+  return events.some((e) => !MACHINE_ACTORS.has(e.actor) && e.changes != null && "priority" in e.changes);
+}
+
+type ExtractFn = typeof import("./TaskAI.ts").extractTaskMetadata;
+
 /**
  * Check inbox size and optionally run AI extraction on tasks missing metadata.
  * Batches 10 at a time, max 5 batches per run (50 tasks).
+ * `deps` lets tests inject the extractor and goal list (no model call).
  */
-async function runInboxTriage(
+export async function runInboxTriage(
   db: ReturnType<typeof getTaskDB>,
   trustConfig: TrustConfig,
   dryRun: boolean,
+  deps: { extractFn?: ExtractFn; goalIds?: string[] } = {},
 ): Promise<MorningSummary["inbox"]> {
   const inboxTasks = db.getInboxTasks();
   const count = inboxTasks.length;
@@ -422,14 +446,13 @@ async function runInboxTriage(
     const missingMeta = inboxTasks.filter((t) => !t.goal_id && !t.energy_level);
 
     try {
-      const { extractTaskMetadata } = await import("./TaskAI.ts");
-      const { getAllGoalIds } = await import("./TelosGoalLoader.ts");
+      const extractTaskMetadata = deps.extractFn ?? (await import("./TaskAI.ts")).extractTaskMetadata;
 
-      let goalIds: string[] = [];
+      let goalIds: string[] = deps.goalIds ?? [];
       let projectNames: string[] = [];
       let projectDescriptions: Record<string, string> = {};
       try {
-        goalIds = getAllGoalIds();
+        if (!deps.goalIds) goalIds = (await import("./TelosGoalLoader.ts")).getAllGoalIds();
       } catch {
         // Project context remains available when TELOS cannot load.
       }
@@ -461,7 +484,10 @@ async function runInboxTriage(
             if (extracted_metadata.goal_id && goalIds.includes(extracted_metadata.goal_id)) {
               updates.goal_id = extracted_metadata.goal_id;
             }
-            if (extracted_metadata.priority) updates.priority = extracted_metadata.priority;
+            // Never clobber a priority a person set (same rule as project_id below).
+            if (extracted_metadata.priority && !isPriorityPersonSet(db, task)) {
+              updates.priority = extracted_metadata.priority;
+            }
             if (extracted_metadata.estimated_minutes) updates.estimated_minutes = extracted_metadata.estimated_minutes;
             // extractTaskMetadata's project_id carries a project NAME (matched
             // against projectNames) — resolve it, and never clobber an existing

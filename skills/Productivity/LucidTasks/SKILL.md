@@ -8,7 +8,7 @@ AI-first task management system. Local SQLite storage, TELOS goal integration, f
 
 **USE WHEN:** tasks, task management, add task, complete task, inbox, projects, search tasks, task stats, next task, todo, lucid tasks, lt.
 
-## Voice Notification
+## Notifications
 
 Uses `notifySync()` from `lib/core/NotificationService.ts`:
 - Task added: `notifySync("Task added: <title>")`
