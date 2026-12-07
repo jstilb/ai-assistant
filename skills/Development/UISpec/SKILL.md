@@ -6,10 +6,6 @@ description: Generate build-ready UI specifications — lo-fi wireframes (annota
 
 Produces a build-ready UI Spec from a UX Spec's Screen Inventory. For every screen and every state in the Screen×State Matrix, the UIDesigner produces: an annotated lo-fi wireframe (HTML+Tailwind skeleton), a component inventory (atomic; shadcn refs; custom flagged), design tokens by name (never raw hex/px), and WCAG 2.2 AA accessibility notes. All output is co-located into the same per-screen sections as the UX content, keyed to screen `id`s from the Screen Inventory.
 
-## Voice Notification
-
-Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 | Trigger | Workflow |
