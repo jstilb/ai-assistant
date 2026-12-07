@@ -9,10 +9,6 @@ Universal task queue and routing system. Add, list, approve, and process queued 
 
 **USE WHEN:** queue task, queue add item, queue list items, route task, approval workflow, approved-work queue, queue status, pending approvals, promote to approved, spec pipeline, gather context, reject to pipeline.
 
-## Voice Notification
-
-> Use `notifySync()` from `lib/core/NotificationService.ts`
-
 ## Workflow Routing
 
 **When executing a workflow, output this notification:**
