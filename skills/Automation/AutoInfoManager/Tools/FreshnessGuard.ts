@@ -53,6 +53,13 @@
  * legacy artifact, was deleted 2026-11-29: context audit, decision 3.) Flagged as a residual gap in the
  * A3 report rather than silently resolved.
  *
+ * ALWAYS-LOADED TIER (audit 2026-09-11 RC-2, task t-mx2dcvgy-yphy64): the CLI
+ * also checks the text that loads into every session — CLAUDE.md, agents/*.md
+ * and every skill description (ALWAYS_LOADED_SURFACES in
+ * AlwaysLoadedCheck.ts) — on content, not age: missing file, missing or empty
+ * description, skill description over 1024 characters, backticked repo paths
+ * that no longer exist.
+ *
  * Never exits 0 on degraded runs (ISC-6, per Kaya principle:
  * "Cron wrappers must never exit 0 on degraded runs").
  *
@@ -100,6 +107,7 @@ import {
   type FaithfulnessPair,
   type InferenceFn as QualifierInferenceFn,
 } from "./QualifierFaithfulness.ts";
+import { checkAlwaysLoaded, type AlwaysLoadedCheckResult } from "./AlwaysLoadedCheck.ts";
 import {
   analyzeArtifactContent,
   classifyArtifact,
@@ -159,6 +167,13 @@ export interface FreshnessResult {
    * staleFiles/stale exactly like a stale artifact.
    */
   standaloneProbes: StandaloneProbeResult[];
+  /**
+   * Always-loaded tier (audit 2026-09-11 RC-2): CLAUDE.md, agents/*.md and
+   * every skill description, judged on content (missing file, missing or
+   * empty description, over-long skill description, dead backticked repo
+   * paths) — see AlwaysLoadedCheck.ts. A stale entry also lands in staleFiles.
+   */
+  alwaysLoaded: AlwaysLoadedCheckResult[];
 }
 
 export interface ClassifiedArtifactCheck {
@@ -662,6 +677,10 @@ function buildSkillFaithfulnessPairs(skillsDir: string, digestEntries: readonly 
  *   Defaults to [] so programmatic/test callers stay hermetic; the CLI
  *   entrypoint (the only production caller — the sentinel invokes the CLI)
  *   passes STANDALONE_REACHABILITY_PROBES. A failed probe flips stale=true.
+ * @param opts.checkAlwaysLoadedTier - Check CLAUDE.md, agents/*.md and skill
+ *   descriptions under repoRoot (AlwaysLoadedCheck.ts). Defaults to false so
+ *   fixture repo roots without a CLAUDE.md stay hermetic, same as
+ *   standaloneProbes; the CLI entrypoint passes true.
  * @returns FreshnessResult with stale=true if any artifact is stale
  */
 export async function checkFreshness(opts: {
@@ -675,6 +694,7 @@ export async function checkFreshness(opts: {
   qualifierInferenceFn?: QualifierInferenceFn;
   qualifierMaxChecks?: number;
   standaloneProbes?: StandaloneReachabilityProbe[];
+  checkAlwaysLoadedTier?: boolean;
 }): Promise<FreshnessResult> {
   const vaultContextPath = opts.vaultContextPath ?? DEFAULT_VAULT_CONTEXT;
   const digestsDir = opts.digestsDir ?? DEFAULT_DIGESTS_DIR;
@@ -738,6 +758,13 @@ export async function checkFreshness(opts: {
     const result = classifyAndEvaluate(artifactKey, absolutePath, sourceConfigs, registry, now);
     classified.push(result);
     if (result.stale) staleFiles.push(absolutePath);
+  }
+
+  // ---- Always-loaded tier: CLAUDE.md, agents/*.md, skill descriptions ----
+  // Content, not age (audit 2026-09-11 RC-2; see AlwaysLoadedCheck.ts).
+  const alwaysLoaded = opts.checkAlwaysLoadedTier ? checkAlwaysLoaded(repoRoot) : [];
+  for (const a of alwaysLoaded) {
+    if (a.stale) staleFiles.push(a.absolutePath);
   }
 
   // ---- Standalone reachability probes (not tied to any artifact file) ----
@@ -840,7 +867,11 @@ export async function checkFreshness(opts: {
     );
   }
 
-  const checkedFiles = [vaultContextPath, ...classified.map((c) => c.absolutePath)];
+  const checkedFiles = [
+    vaultContextPath,
+    ...classified.map((c) => c.absolutePath),
+    ...alwaysLoaded.map((a) => a.absolutePath),
+  ];
 
   return {
     stale: staleFiles.length > 0,
@@ -851,6 +882,7 @@ export async function checkFreshness(opts: {
     qualifierFaithfulness,
     classified,
     standaloneProbes,
+    alwaysLoaded,
   };
 }
 
@@ -919,6 +951,7 @@ if (import.meta.main) {
       freshnessThresholdDays,
       repoRoot,
       standaloneProbes: STANDALONE_REACHABILITY_PROBES,
+      checkAlwaysLoadedTier: true,
     });
 
     // Always print the per-artifact classification detail — what was
@@ -929,6 +962,14 @@ if (import.meta.main) {
       const verdict = c.stale ? "STALE" : "fresh";
       console.log(`  [${verdict}] ${c.freshnessClass.padEnd(14)} ${c.artifact} — ${c.reason}`);
     }
+    console.log("");
+
+    // Always-loaded tier: print only what failed, plus the count checked.
+    const alStale = result.alwaysLoaded.filter((a) => a.stale);
+    console.log(
+      `[FreshnessGuard] Always-loaded tier (CLAUDE.md, agents, skill descriptions): ${result.alwaysLoaded.length} checked, ${alStale.length} stale.`,
+    );
+    for (const a of alStale) console.log(`  [STALE] ${a.kind.padEnd(17)} ${a.artifact} — ${a.reason}`);
     console.log("");
 
     // Standalone (non-artifact) reachability probes — printed pass or fail,
