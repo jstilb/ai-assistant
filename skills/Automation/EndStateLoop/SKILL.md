@@ -31,7 +31,7 @@ The core files say what to do. The evidence, dated incidents and quotes behind e
 | **Builder** (one per unit) | Builds one unit from its contract, runs its own checks, writes `RESULT.md`, ends | Touches the board or the exam folder. Spawns a successor. Goes past 40 % context (then the unit was too large) |
 | **Examiner** (outside the loop) | Runs the row's frozen pass rule on the real product with a set that the builder never saw. Writes marks. Runs the product review and may propose an order | Reuses a set. Takes the builder's own test or prose as proof. Marks with a judge that did not pass its own test |
 
-## The board
+## The board *(Legacy: SCOREBOARD.json loops only)*
 
 One file per project, `SCOREBOARD.json`, one row per sentence of the end state. Tool: `bun ~/.claude/skills/Automation/EndStateLoop/Tools/Board.ts`. The board is **not** in git: it lives at one fixed path outside every worktree, in the project's ignored data folder or its evidence folder (Learn: `data/endstate/`; the edition: `~/projects/intake-backups/endstate/`). The project's `AGENTS.md` and each orchestrator handoff carry the line `Board: <absolute path>`. The tool locks each write and keeps the last version as `SCOREBOARD.json.bak`; the `marks` and `units` lists are the history. The board folder also holds `EXAMINER-BRIEF.md`, `units/`, `requests/` (one exam request per examiner session), `exam/` (sets and evidence), `REVIEW-<n>.md`, `REPLAN-<row>.md`, `KEY-DRIVERS-<n>.md` and `HOLES.md`.
 
@@ -44,11 +44,11 @@ One file per project, `SCOREBOARD.json`, one row per sentence of the end state. 
 
 **Progress** is the end-state path, run end to end by an agent on the real product as Jm would use it, with before and after images of what changed. Each handoff and report to Jm opens with it per key driver (`KEY-DRIVERS-<n>.md`): did what Jm receives get better, yes or no. Rows `proven` is a support count, not progress.
 
-## Status page
+## Status page *(Legacy: SCOREBOARD.json loops only)*
 
-Jm reads every loop on one private claude.ai page: **https://claude.ai/artifact/HYZQ2KKQxtwphAwRGs8kXb** (source `Tools/StatusPage.html`). Jm's words that define it, and the orchestrator's steps: `Workflows/Orchestrate.md`, section "Status page". If you change the page, read `Workflows/StatusPageChange.md` first.
+Jm reads legacy board loops on one private claude.ai page: **https://claude.ai/artifact/HYZQ2KKQxtwphAwRGs8kXb** (source `Tools/StatusPage.html`). Jm's words that define it, and the orchestrator's steps: `Workflows/Legacy/Orchestrate.md`, section "Status page". If you change the page, read `Workflows/Legacy/StatusPageChange.md` first.
 
-The page is a copy of the record on disk next to the board (`status/`; Orchestrate.md, "Status page"); only a Claude session writes it (ArtifactData). Store rule: only the owner writes (a Contributor-level write is refused).
+The page is a copy of the record on disk next to the board (`status/`; `Workflows/Legacy/Orchestrate.md`, "Status page"); only a Claude session writes it (ArtifactData). Store rule: only the owner writes (a Contributor-level write is refused).
 
 ## Rules
 
@@ -57,16 +57,22 @@ Jm's words (sources: `~/.claude/CLAUDE.md`, each project's `FEEDBACK.md`):
 - No use is measured or reported during the build: "i am not using edition or learn until they are completed. so they need to stop trying to measure usage. this was stated directly a while back. same goes for all projects at this time" (2026-11-18, F-030). The end state's use-based final check is read only at Jm's final test.
 - No limit claim without a test. Before "cannot", "not reachable", "blocked" or "no data" (in a report, a contract, a wait or a handoff lesson), name the test and its result; else write "not tested".
 - Only Jm stops a plan (2026-11-08). A re-plan is not a stop. A gate that waits on Jm gets one question with a default.
-- No stall (2026-11-18, edition F-025, form-doc F-010): "i want to ensure they are unblociking themselves and not taking the easy way out. these should not be stalling". A failed test tool, a wait for data and a weak first check do not stop product work (Orchestrate steps 2-3).
+- No stall (2026-11-18, edition F-025, form-doc F-010): "i want to ensure they are unblociking themselves and not taking the easy way out. these should not be stalling". A failed test tool, a wait for data and a weak first check do not stop product work (`Workflows/Legacy/Orchestrate.md` steps 2-3).
 - Handoff at 40 % context (2026-10-27), by the Handoff skill. Free the work memory that is no longer needed (2026-11-08).
 
 Kaya's design rules (change them with evidence):
+- **Stage-Start Reuse Scan (mandatory before Slice 1 of any capability)** (Jm, 2026-12-07, F-008): Before opening Slice 1 of a new capability — and before writing `> 300` lines of custom algorithmic or perception code — list existing OSS models/libraries (license, `16 GB` M1 or free Colab fit, `1`-slice smoke test) and test reuse first. Headless `agy` loops queue package installs via `<state>/agy-loop/PACKAGE-REQUESTS`.
+- **Measure-Only Cap (`<= 1/3`)** (Jm, 2026-12-07, F-008): At most **`1` in `3` units/slices** may be measure/eval/harness-only; never build instruments that grade synthetic test persons, click pages, or quiz wording.
+- **5-Second Human UX Inputs Allowed** (Jm, 2026-12-07, F-008): Keep automated verification 100% human-free via synthetic/held-out fixtures, **but** do not conflate zero-human *testing* with zero-input *product UX*: fast `<= 5`-second human inputs (1-tap player confirm, typed wall lengths, USB-MIDI) are encouraged over brittle zero-shot heuristics.
 - A test with a known answer comes first: planted faults, planted items, planted facts, held-out samples. A judge marks a row only after the judge passed its own test.
 - The pass rule is in the board before the run. A set is used once; after the run it is burned.
-- A unit fits one builder session. Two closed units in a row with no board move: the orchestrator re-plans with a different approach (Orchestrate step 1; `Board.ts gate` exits 5; the count is context, and no command refuses because of it). A move is a unit that closed `pass` and put a change live (`--shipped` is not `none`); a row mark is not needed. A unit that shipped nothing is not a move, even when its row went up.
-- After each merge, a fresh reviewer audits the unit's claims against the product (`Workflows/Check.md`, "Claim audit (per merge)"; `Tools/ClaimAudit.ts` when a driver, not a Claude orchestrator, runs it). A failed audit revokes the move (`Board.ts unit-audit`).
+- A unit fits one builder session. Two closed units in a row with no board move: the orchestrator re-plans with a different approach (`Workflows/Legacy/Orchestrate.md` step 1; `Board.ts gate` exits 5; the count is context, and no command refuses because of it). A move is a unit that closed `pass` and put a change live (`--shipped` is not `none`); a row mark is not needed. A unit that shipped nothing is not a move, even when its row went up.
+- **Step back, not one more lever** (Jm, 2026-12-07, F-007: "yes. approved"). A re-plan names the stage that causes the failure: where a stage's truth exists, score with that stage's truth input in turn (an error budget). At least one new approach is an existing tool or a different input, where one exists (Jm's reuse rule: "if we can get 90% of the way there with existing tech, let's do that and then build custom later", roomtwin F-003). A plan of many sessions with no board (a ProjectStandard `<project>-build-N` chain) runs the same rule: 2 units on one gap with no change in the default output → the next unit compares approaches (ProjectStandard, point 4, job 6).
+- **Tune on seen cases only.** A fix holds on all seen cases by a clear margin, not only on the case that showed the fault. A held-out case (a room, a person, a page that the build never tuned on) runs only in an exam or a product review; after a run it is a seen case. Count the held-out cases that are left before you spend one.
+- **A bar is a label, not a gate.** An unmet bar does not hold the next milestone or slice (`Workflows/Legacy/OrchestrateV2.md` step 11; end to end first). While a bar is unmet, one builder slot may take the next slice.
+- After each merge, a fresh reviewer audits the unit's claims against the product (`Workflows/Check.md`, "Claim audit (per merge)"). A failed audit revokes the move (`Board.ts unit-audit`).
 - **Bars for "met"** (Jm form-doc F-029, 2026-11-24): a small-v1 current bet lists, for each item, the measured number now with its source (an exam or a product output, never a builder claim), the bar, and the test. Every status post gives 2 or 3 driver numbers with `Status.ts post --number "LABEL|NOW|BEFORE|BAR"`. Examples: edition `intake/AGENTS.md` "Bars for met"; form-doc `AGENTS.md`.
-- Each unit is a `product` unit: it changes what Jm receives. A test tool is built only inside a driver's product unit; product units never wait for a row's test tool or mark. A row's test rule has at most 2 versions; then the examiner judges the product directly (Exam step 2).
+- Each unit is a `product` unit: it changes what Jm receives. A test tool is built only inside a driver's product unit; product units never wait for a row's test tool or mark. A row's test rule has at most 2 versions; then the examiner judges the product directly (`Workflows/Legacy/Exam.md` step 2).
 - **Models by role** (Jm 2026-11-29, F-004: "fable models for orchestrators and opus 5.5 for builders"): `claude-handoff-spawn.sh` starts `<project>-orch-<n>` on Fable (`claude-fable-5-2`) and `<project>-unit-<id>` on Opus 5.5 (`claude-opus-5-5`); an Engineer agent builder gets `model: "opus"`. `LOOP_MODEL=<id>` on a spawn line overrides one spawn (the edition's `edition-build-N` chain: Fable). Examiners and the watch keep the default.
 - At most 2 builders per project at one time (16 GB Mac), and only on rows that touch different code.
 - Heavy runs go through `Tools/runlock.sh <lock dir> <session name> <command…>` with the two locks that the examiner brief names (Learn: `data/endstate/RUN.lock` and `data/endstate/MODEL.lock`): the memory lock for one memory-heavy run at a time (a browser, a test suite over the product, a copy server, a fault run); the model lock for one batch of model calls at a time. A run that needs both gives both in one call, the memory lock first (`runlock.sh <memory lock>,<model lock> <you> <command…>`). Never nest two runlock calls (the tool refuses). Waiters queue first come, first served (tickets in `<lock>.queue/`); only the merge check of a proven unit runs with `RUNLOCK_FIRST=1`, and it goes first. Never remove a lock that you do not own. A live content apply writes the live vault: it takes both locks too. (WHY.md, Lessons moved from memory)
@@ -86,15 +92,21 @@ Running the **WorkflowName** workflow in the **EndStateLoop** skill to ACTION...
 
 ## Workflow Routing
 
+Active `ProjectStandard` & `agy` loops read only what their current step needs (cutting startup read overhead in half). **`Workflows/Legacy/*`: Legacy: SCOREBOARD.json loops only — active ProjectStandard & agy loops do not read at start.**
+
 | Workflow | Trigger | File |
 |----------|---------|------|
 | **Setup** | "set up a loop", "write the scoreboard", "convert a loop" | `Workflows/Setup.md` |
-| **Orchestrate** | a session started as a project's orchestrator | `Workflows/Orchestrate.md` |
 | **Build** | a session started from a unit contract | `Workflows/Build.md` |
-| **Exam** | a session started from an examiner brief; "exam the loop", "product review" | `Workflows/Exam.md` |
 | **Check** | "check in on the loops", "are the loops making progress" | `Workflows/Check.md` |
-| **Watch** | a session started as `endstate-setup-N`; "watch the loops" | `Workflows/Watch.md` |
-| **ForeignLoop** | a loop whose orchestrator runs on a non-Claude model CLI (Gemini `agy`) | `Workflows/ForeignLoop.md` |
+| **Run** | a blind product walk runner (`RUN-SCRIPT.md`) | `Workflows/Run.md` |
+| **Research** | a stalled-gap lab comparison | `Workflows/Research.md` |
+| **Orchestrate** *(Legacy)* | Legacy: `SCOREBOARD.json` loops only — active `ProjectStandard` & `agy` loops do not read at start | `Workflows/Legacy/Orchestrate.md` |
+| **OrchestrateV2** *(Legacy)* | Legacy: `SCOREBOARD.json` loops only — active `ProjectStandard` & `agy` loops do not read at start | `Workflows/Legacy/OrchestrateV2.md` |
+| **Exam** *(Legacy)* | Legacy: `SCOREBOARD.json` loops only — active `ProjectStandard` & `agy` loops do not read at start | `Workflows/Legacy/Exam.md` |
+| **Watch** *(Legacy)* | Legacy: `SCOREBOARD.json` loops only — active `ProjectStandard` & `agy` loops do not read at start | `Workflows/Legacy/Watch.md` |
+| **ForeignLoop** *(Legacy)* | Legacy: `SCOREBOARD.json` loops only — active `ProjectStandard` & `agy` loops do not read at start | `Workflows/Legacy/ForeignLoop.md` |
+| **StatusPageChange** *(Legacy)* | Legacy: `SCOREBOARD.json` loops only — active `ProjectStandard` & `agy` loops do not read at start | `Workflows/Legacy/StatusPageChange.md` |
 
 ## Examples
 
@@ -137,4 +149,4 @@ Commands and tool usage: `Reference/QUICK-REFERENCE.md`. Templates: `Templates/U
 - `FEEDBACK.md` in this folder: Jm's words about the loop method itself, one time (ProjectStandard, point 3). A project's file gets only words about that product.
 - The status page (https://claude.ai/artifact/HYZQ2KKQxtwphAwRGs8kXb): a fourth door for Jm's project feedback (ProjectStandard, point 3), in the same item format.
 
-**Last Updated:** 2026-11-25
+**Last Updated:** 2026-12-07

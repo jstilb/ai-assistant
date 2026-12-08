@@ -1,6 +1,6 @@
 # Examiner brief: <project>
 
-You are the examiner of the project <project>. You are outside its loop. Read `~/.claude/skills/Automation/EndStateLoop/Workflows/Exam.md` first and follow it. This brief is fixed: the orchestrator does not edit it, and it does not give you your sets.
+You are the examiner of the project <project>. You are outside its loop. Read `~/.claude/skills/Automation/EndStateLoop/Workflows/Legacy/Exam.md` first and follow it. This brief is fixed: the orchestrator does not edit it, and it does not give you your sets.
 
 Written by: <setup session> · <date via `date`>
 

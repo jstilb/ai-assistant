@@ -28,6 +28,10 @@ Why one fixed path outside every worktree: the orchestrator and the examiner bot
 
 Release 11, 2026-11-10: Jm, "how do we fixe the endstateloopso these aren't just writing tests, making rows that change nothing?" (Learn F-011, edition F-008). This is why a unit that shipped nothing is not a move, even when its row went up, and why a unit that changes nothing that Jm receives is not a unit (Orchestrate step 3).
 
+### Skill rules: step back, tune on seen cases, a bar is a label (2026-12-07)
+
+roomtwin, 2026-12-07 (F-007; evidence in `~/projects/roomtwin/.scratch/build/reviews/product-review-{10,11}.md` and `.scratch/build/reports/g11{a,b,c}-*.md`). Rooms that got work improved (kokko place 221-486 mm -> 71.8 mm; koivu shape 0.809 -> 0.907), but each unseen room failed 5 of 6 bar checks (review 10 kokko; review 11 rooms 7 and 8), and the merges since review 10 changed nothing on rooms 7 and 8. On 2026-12-07 three units on the top 3 gaps changed no product output (G11b and G11c no change; G11a failed its rule A; two of the three found faults in the test truth). Tuned levers passed by thin margins (0.08 deg, 0.12, IoU 0.007). The wall draft (`src/roomtwin/reconstruct/draft.py`) grew to 1,588 lines in 32 commits, many a rule for the room that had just failed, while the scoping research of 2026-11-29 (`capture-to-metric-3d.md`) named SpatialLM for walls from a point cloud and no unit tried it. Causes: the chain is a ProjectStandard build-N chain with no board, so the gate never fired; each review asked "which fault first?", not "which stage, and was an existing tool tried?"; held-out rooms became tuning rooms after one run (3 unseen public rooms left); the Success bar held slices 3-7. By contrast fittwin, whose gaps were missing features, closed 6 of 7 review-4 gaps in 4 days with the same unit method: small units fit feature gaps, not an open research problem.
+
 ### Skill rules: runlock
 
 - How the two locks work: the model lock is light on memory; it keeps the call rate. A run that gives both locks in one call waits holding nothing, then takes the model lock ahead of the other model waiters.
@@ -144,6 +148,14 @@ Jm, 2026-11-25 (verbatim): "how much of this is unnecessary deterministic toolin
 - The internal-code check in `post`: a word blocklist on the model's text. The field sizes stay, because the page has fixed fields.
 - `codex-unit.sh` and `Workflows/Codex.md`: the newest Codex run log on disk was from 2026-11-19. Git has both files.
 - Before a new tool command: is it a lock, atomic state, the spawn substrate or machine state? If not, write the sentence, not the code.
+
+## Cuts of 2026-12-07
+
+Open point 6 of the feedback standard v3 follow-ups (task t-mwwjlrwa-69f3d7): keep or cut the two tools that served only a non-Claude loop driver, by Jm's Gemini decision. Jm's decision: form-doc runs on Gemini again, through the headless `agy-loop.sh` of the Gemini plugin `endstateloop` (slices since 2026-11-28; `form-doc/data/endstate/LOOP-STATE.md` quotes him: "run endstate loop on form doc"). That driver keeps its own `LOOP-STATE.md` and `ENDSTATE.md` and has no board; neither its scripts nor its prompt name the two tools. The board driver they served (`form-doc/data/endstate/orch-agy/loop.sh`) last ran on 2026-11-24, and its board (`SCOREBOARD.json`) has not changed since 2026-11-25.
+
+- `Tools/ClaimAudit.ts` and its test (about 270 + test lines): the claim audit for a driver that cannot start Claude agents. A Claude orchestrator runs the same audit as an Agent from `Workflows/Check.md`, "Claim audit (per merge)"; that text stays.
+- `Tools/watch/formdoc-board-requests.py`: it ran `Board.ts` writes outside the agy sandbox for the board driver.
+- If a non-Claude driver uses a board again, restore both from git (`git log --diff-filter=D -- skills/Automation/EndStateLoop/Tools/ClaimAudit.ts`).
 
 ## Lessons moved from memory (2026-11-29)
 

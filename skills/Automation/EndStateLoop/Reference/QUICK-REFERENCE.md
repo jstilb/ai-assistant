@@ -16,7 +16,5 @@ RUNLOCK_FIRST=1 ~/.claude/skills/Automation/EndStateLoop/Tools/runlock.sh <memor
 bun $S show <board> [--last N] [--json]   # newest updates
 bun $S post <board> --by NAME … --number "LABEL|NOW|BEFORE|BAR"   # a driver number per item (repeat); 2-3 in every post
 bun $T unit-audit <board> --unit U<n> --result pass|fail --by NAME --note TEXT [--evidence p1,p2]   # claim audit result; fail revokes the move
-bun ~/.claude/skills/Automation/EndStateLoop/Tools/ClaimAudit.ts next <board> [--since U<n>]   # prints the next merged unit with no audit, or "none"
-bun ~/.claude/skills/Automation/EndStateLoop/Tools/ClaimAudit.ts run <board> --unit U<n> --by NAME [--results FILE]   # one fresh headless sonnet (plan mode) writes units/U<n>/AUDIT.md + unit-audit
-python3 -I ~/.kaya/state/endstate-setup/page-lag.py [--wake]   # the watch's status-page lag check (untracked; Workflows/Watch.md)
+python3 -I ~/.kaya/state/endstate-setup/page-lag.py [--wake]   # the watch's status-page lag check (untracked; Workflows/Legacy/Watch.md)
 ```
