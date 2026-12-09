@@ -283,7 +283,6 @@ bun QueueManager.ts reject-to-pipeline <id> --reason "needs more detail"
 ### Tools
 - **QueueManager.ts** - Core queue CRUD operations
 - **SpecPipelineRunner.ts** - Orchestrates research and spec generation phases
-- **MigrateApprovalsToSpecPipeline.ts** - One-time migration script
 
 ### Feeds Into
 - **AutonomousWork** - WorkQueue/Integrator library over `pipeline.db` (it no longer runs work; the LucidTasks executor does)
@@ -293,7 +292,3 @@ bun QueueManager.ts reject-to-pipeline <id> --reason "needs more detail"
 
 ### MCPs Used
 - None (pure file-based system)
-
----
-
-**Last Updated:** 2026-06-07
