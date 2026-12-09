@@ -6,7 +6,9 @@ description: Mirror private ~/.claude/ codebase to the public [user]/ai-assistan
 # PublicSync
 
 Continuously mirrors the private `~/.claude/` codebase to the public `[user]/ai-assistant` GitHub repo.
-Runs a three-pass sanitization pipeline to ensure no personal data, secrets, or absolute paths leak.
+Runs a three-pass sanitization pipeline: an allowlist/blocklist path filter, a regex secret scan (known key/token shapes, `/Users/[user]/` paths, the `blockedIdentifiers` denylist), and a rewrite of home paths, the username, the owner e-mail and LinkedIn handle.
+
+**Known limits:** the checks are pattern-based, not a guarantee. They do not detect free-text personal data (names, places, health or life details written into a published skill's docs or code), secrets in shapes not on the pattern list, or private IDs not listed in `blockedIdentifiers`. Keeping such content out depends on the allowlist and on excluding personal skills; the 2026-09-01 audit found live PII on the mirror that these passes had let through. `Tools/ExposureScan.ts` (home-path + e-mail patterns over the mirror) is a backstop, not yet wired to a cron job.
 
 ## Workflow Routing
 
