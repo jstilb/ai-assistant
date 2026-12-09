@@ -49,7 +49,3 @@ already moved to the LLM spec-quality judge in `SpecPipelineRunner.judgeSpecQual
 - Grill / research front end: `/grilling`, `skills/Automation/QueueRouter/Workflows/GrillTask.md`
 - UX/UI spec format reference: `UXUISpecFormat.md`
 - ISC-ready implementation spec (still interactive): `Workflows/CurrentWork.md`
-
----
-
-**Last Updated:** 2026-07-02
