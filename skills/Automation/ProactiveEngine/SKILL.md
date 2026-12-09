@@ -54,7 +54,7 @@ Run `bun bin/run-cron-job.ts <id>`. The job runs now and sends its output to its
 
 1. Set `enabled: false` in `manifests/<id>.yaml`.
 2. To stop the trigger as well, run `launchctl bootout gui/$UID/com.kaya.cron.<id>`.
-3. To retire the job for good, move the yaml to `MEMORY/daemon/cron/jobs.retired/` and remove the plist.
+3. To retire the job for good, delete its yaml from `manifests/` and its plist block from `bin/rebuild-plists.sh` in one commit (git history is the archive; there is no retired-jobs folder).
 
 If you change a schedule, edit the yaml and run `bun bin/migrate-crons-to-launchd.ts --regen --only <id>`.
 
