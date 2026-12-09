@@ -54,7 +54,3 @@ FRESHNESS_THRESHOLD_DAYS=0 KAYA_ALERT_DRY_RUN=1 bun ~/.claude/skills/Automation/
 KayaTaskClassifier; `daily/` is this skill's own report history; `_archive/` is
 frozen old-tier history — see its README, incl. the archived `daily-runs/` that
 `label-clarity-golden.ts` reads as a fixture source). Never directory-wipe it.
-
----
-
-**Last Updated:** 2026-07-05
