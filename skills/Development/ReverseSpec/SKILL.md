@@ -112,5 +112,3 @@ User: "cross-spec analysis"
 - `docs/specs/CROSS-SPEC.md` — findings ledger consumed by `/improvecodebasearchitecture`,
   `/prd`, and the AutoMaintenance tech-debt registry when Jm promotes an entry
 - `/grillwithdocs` — a spec's Open Questions are grill fodder
-
-**Last Updated:** 2026-09-20
