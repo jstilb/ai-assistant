@@ -249,7 +249,3 @@ Kaya: Checking maintenance history...
       Last monthly-workspace: 2026-02-06 08:00 (success)
       System health: Good
 ```
-
----
-
-**Last Updated:** 2026-02-06

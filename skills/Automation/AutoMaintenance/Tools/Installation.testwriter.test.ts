@@ -29,8 +29,8 @@ describe.skipIf(!hasCrontab)("Cron Configuration", () => {
     // weekly-sun/tue + monthly-thu/fri/sat were retired in Failure-Signal
     // Integrity Remediation slice D1 (2026-07-07): each duplicated work
     // already triggered by a surviving launchd manifest job (see
-    // MEMORY/daemon/cron/jobs.retired/README.md's dated D1 section for the
-    // full coverage proof). weekly-mon (kaya-weekly-mon.sh, `Workflows.ts
+    // the D1 section of the retired-jobs README, deleted in 39568a3e7 and
+    // readable with `git show 39568a3e7^:<path>`, for the full coverage proof). weekly-mon (kaya-weekly-mon.sh, `Workflows.ts
     // --tier weekly-cleanup`) has no launchd twin and stays on crontab.
     const crontab = execSync("crontab -l", { encoding: "utf-8" });
 
@@ -70,7 +70,7 @@ describe("Shell Runner Scripts", () => {
   // maintenance-weekly-security; weekly-tue's two work items → NEW
   // maintenance-weekly-reports + existing graph-weekly-synthesis;
   // monthly-thu/fri/sat → maintenance-monthly-{workspace,skills,reports}).
-  // See MEMORY/daemon/cron/jobs.retired/README.md's dated D1 section.
+  // Coverage proof: the retired-jobs README's D1 section (deleted in 39568a3e7; in git history).
   const scripts = ["kaya-weekly-mon.sh"];
 
   scripts.forEach((scriptName) => {
