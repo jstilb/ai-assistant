@@ -12,6 +12,7 @@ Bidirectional voice interaction enabling voice conversations with Kaya from mobi
 REAL-TIME (WebSocket - port 8882):
 [Desktop Mic / Telegram Mini App] --> WebSocket --> RealtimeVoiceServer
     --> mlx-whisper STT (localhost:8881)
+    --> CaptureGate (LifeOS): capture? --> route it, speak a short confirmation, end turn
     --> Gemini 2.0 Flash (with Kaya voice system prompt)
     --> Sentence chunking --> mlx-audio TTS (localhost:8880)
     |-- ON TTS FAILURE --> macOS `say` fallback --> text-only fallback
@@ -185,6 +186,7 @@ The config keys, customization, setup requirements, dependencies and the file tr
 - `lib/core/StateManager.ts` - Local TTS config, polish config, interruption state, session state
 - `lib/core/CachedHTTPClient.ts` - All HTTP calls (mlx-audio TTS, Gemini STT, Ollama polish)
 - `skills/Communication/Telegram/` - Mobile voice channel
+- `skills/Productivity/LifeOS/Capture/CaptureGate.ts` - Capture gate on the real-time path. `RealtimeVoiceServer.tryCaptureGate()` passes every final transcript (voice and typed) to it before the LLM. If the classifier labels it a capture, it is routed to LifeOS, the returned summary is spoken, and the turn ends without reaching the conversation history. Non-captures, DECISION / PROJECT_UPDATE labels (they need approval UI), a module load failure or a gate error all fall through to the normal LLM pipeline.
 
 ### Feeds Into
 - Desktop voice conversations
