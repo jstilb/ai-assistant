@@ -1,4 +1,4 @@
-<!-- project-standard: v3 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
+<!-- project-standard: v4 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
 # Feedback: <Project name>
 
 Jm's words about this project that wait for a decision (rule: `~/.claude/CLAUDE.md`, section "Projects").

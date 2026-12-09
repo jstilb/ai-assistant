@@ -1,4 +1,4 @@
-<!-- project-standard: v3 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
+<!-- project-standard: v4 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
 # Feedback history: <Project name>
 
 Decided items from `FEEDBACK.md`, newest first. No session reads this file at its start.
