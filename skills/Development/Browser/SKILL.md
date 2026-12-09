@@ -481,7 +481,7 @@ Set `stagehand.provider` and `stagehand.model` in `~/.claude/settings.json` to o
 {
   "stagehand": {
     "provider": "anthropic",
-    "model": "claude-3-7-sonnet-latest",
+    "model": "anthropic/claude-sonnet-4-6",
     "fallbackProvider": "google",
     "fallbackModel": "gemini-2.0-flash"
   }
@@ -532,7 +532,3 @@ Full data and confidence levels: `skills/Development/Browser/routing-rules.yaml`
 - **Spotify** - Browser session management for playlist curation
 - **QATester agent** - Visual verification for feature validation
 - **System skill** - Screenshot verification for integrity checks
-
----
-
-**Last Updated:** 2026-01-20

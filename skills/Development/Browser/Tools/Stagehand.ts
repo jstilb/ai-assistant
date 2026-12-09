@@ -62,7 +62,7 @@ function getStagehandConfig(): { model: ModelConfiguration; apiKey: string } {
     provider: "google",
     model: "gemini-2.0-flash",
     fallbackProvider: "anthropic",
-    fallbackModel: "claude-3-7-sonnet-latest",
+    fallbackModel: "anthropic/claude-sonnet-4-6",
   };
 
   const modelName = stagehandSettings.model as ModelConfiguration;
