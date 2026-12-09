@@ -278,8 +278,6 @@ User: "Start working on the next task"
 
 ---
 
-**Last Updated:** 2026-09-10
-
 ## Gotchas moved from memory (2026-11-29)
 
 ### project_lucidtasks_overdue_roller_masks_age (memory file project_lucidtasks_overdue_roller_masks_age.md)
