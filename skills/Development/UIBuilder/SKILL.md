@@ -240,7 +240,3 @@ Modify `AccessibilityGuide.md` to enforce stricter WCAG requirements if needed.
 
 ### MCPs Used
 - **gemini** - All gemini-* tools for AI analysis
-
----
-
-**Last Updated:** 2026-02-13
