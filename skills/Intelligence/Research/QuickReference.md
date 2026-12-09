@@ -5,8 +5,8 @@
 | Trigger | Mode | Config | Speed |
 |---------|------|--------|-------|
 | "quick research", "minor research" | Quick | 1 Claude agent | ~10-15s |
-| "do research", "research this" | Standard | 2 agents (Claude + Gemini) | ~15-30s |
-| "extensive research" | Extensive | 9 agents (3 types x 3 threads each) | ~60-90s |
+| "do research", "research this" | Standard | 2 agents (ClaudeResearcher + BreadthResearcher) | ~15-30s |
+| "extensive research" | Extensive | 6 agents (2 types x 3 threads each) | ~60-90s |
 
 ## Extract Alpha Philosophy
 
@@ -38,7 +38,7 @@ User: "quick research on Texas hot sauce brands"
 **Example 2: Standard research (default)**
 ```
 User: "do research on AI agent frameworks"
--> Spawns 2 agents in parallel (Claude + Gemini)
+-> Spawns 2 agents in parallel (ClaudeResearcher + BreadthResearcher)
 -> Each searches from different perspective
 -> Returns synthesized findings with multiple viewpoints (~15-30s)
 ```

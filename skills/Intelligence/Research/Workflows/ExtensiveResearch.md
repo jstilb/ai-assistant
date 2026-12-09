@@ -43,7 +43,7 @@ Task({ subagent_type: "ClaudeResearcher", description: "[topic] angle 1", prompt
 Task({ subagent_type: "ClaudeResearcher", description: "[topic] angle 2", prompt: "Search for: [angle 2]. Return findings." })
 Task({ subagent_type: "ClaudeResearcher", description: "[topic] angle 3", prompt: "Search for: [angle 3]. Return findings." })
 
-// Gemini - 3 threads (multi-perspective, cross-domain)
+// BreadthResearcher - 3 threads (multi-perspective, cross-domain)
 Task({ subagent_type: "BreadthResearcher", description: "[topic] angle 4", prompt: "Search for: [angle 4]. Return findings." })
 Task({ subagent_type: "BreadthResearcher", description: "[topic] angle 5", prompt: "Search for: [angle 5]. Return findings." })
 Task({ subagent_type: "BreadthResearcher", description: "[topic] angle 6", prompt: "Search for: [angle 6]. Return findings." })
@@ -78,14 +78,14 @@ Task({ subagent_type: "BreadthResearcher", description: "[topic] angle 6", promp
 
 ## Key Findings
 ### [Theme 1]
-- Finding (confirmed by: claude, gemini)
+- Finding (confirmed by: claude, breadth)
 
 ### [Theme 2]
 ...
 
 ## Unique Insights by Source
 - **Claude**: [analytical depth]
-- **Gemini**: [cross-domain connections]
+- **Breadth**: [cross-domain connections]
 
 ## Conflicts & Uncertainties
 [Note disagreements]
@@ -120,7 +120,7 @@ WebFetch(url, "Confirm article exists and summarize main point")
 🔍 ANALYSIS: [Comprehensive findings by theme]
 ⚡ ACTIONS: 2 researcher types × 3 threads = 6 parallel agents
 ✅ RESULTS: [Full synthesized report]
-📊 STATUS: Extensive mode - 9 agents, 5 min timeout
+📊 STATUS: Extensive mode - 6 agents, 5 min timeout
 📁 CAPTURE: [Key discoveries]
 ➡️ NEXT: [Follow-up recommendations]
 📖 STORY EXPLANATION: [8 numbered points]
@@ -138,7 +138,7 @@ WebFetch(url, "Confirm article exists and summarize main point")
 
 📈 RESEARCH METRICS:
 - Total Agents: 6 (2 types × 3 each)
-- Researcher Types: Claude, Gemini
+- Researcher Types: ClaudeResearcher, BreadthResearcher
 - Findings Confidence: [X HIGH, Y MEDIUM, Z LOW]
 ```
 

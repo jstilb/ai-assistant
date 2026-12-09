@@ -24,7 +24,7 @@ See `SKILL.md` for full URL Verification Protocol.
 
 Create ONE focused query optimized for each researcher's strengths:
 - **Claude**: Academic depth, detailed analysis, scholarly sources
-- **Gemini**: Multi-perspective synthesis, cross-domain connections
+- **BreadthResearcher**: Multi-perspective synthesis, cross-domain connections
 
 ### Step 2: Launch 2 Agents in Parallel (1 of each type)
 

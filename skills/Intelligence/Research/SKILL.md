@@ -27,8 +27,8 @@ For due diligence, company/person background checks, or vetting, use Data/WebAss
 ### Research Depth
 Disambiguation: token budget and time — Quick <2min / Standard <10min / Extensive <30min.
 - Quick/minor research (1 Claude agent, 1 query) -> `Workflows/QuickResearch.md`
-- Standard research - DEFAULT (2 agents: Claude + Gemini) -> `Workflows/StandardResearch.md`
-- Extensive research (3 types x 3 threads = 9 agents) -> `Workflows/ExtensiveResearch.md`
+- Standard research - DEFAULT (2 agents: ClaudeResearcher + BreadthResearcher) -> `Workflows/StandardResearch.md`
+- Extensive research (2 types x 3 threads = 6 agents: ClaudeResearcher + BreadthResearcher) -> `Workflows/ExtensiveResearch.md`
 
 ### Content Retrieval
 Disambiguation: Has URL? Use Retrieve. YouTube URL? Use YoutubeExtraction. Bulk scraping? Use WebScraping.
@@ -59,7 +59,7 @@ Disambiguation: transforming existing content vs. generating new research.
 |---------|------|-------|
 | "quick research" | 1 Claude agent | ~10-15s |
 | "do research" | 2 agents (default) | ~15-30s |
-| "extensive research" | 9 agents | ~60-90s |
+| "extensive research" | 6 agents | ~60-90s |
 
 ---
 

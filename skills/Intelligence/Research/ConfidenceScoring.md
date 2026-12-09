@@ -149,13 +149,13 @@ At the end of every research output, include:
 - Default confidence cap: MEDIUM (single source type)
 - Exception: Can be HIGH if finding is from Tier 1 with clear data
 
-### Standard Research (2-3 agents)
+### Standard Research (2 agents)
 - Can achieve HIGH confidence through cross-validation
 - Flag when agents disagree as a signal
 
-### Extensive Research (9 agents)
+### Extensive Research (6 agents)
 - Best chance for HIGH confidence
-- Cross-validate across researcher types (Claude/Gemini/Grok)
+- Cross-validate across researcher types (ClaudeResearcher / BreadthResearcher)
 - Disagreements between researcher types are notable signals
 
 ---
