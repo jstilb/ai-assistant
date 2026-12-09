@@ -98,7 +98,3 @@ zero invocations (manual or cron) since. It was deleted along with the rest of `
 per `plans/audits/remediation/theme3-createskill-evalsplit-skillaudit.md` (decision A1). CreateSkill's own
 single-skill manual eval workflows (`EvalSkill`/`CompareSkill`/`OptimizeDescription`) are unaffected — they
 never depended on the batch orchestrator and continue to work exactly as before.
-
----
-
-**Last Updated:** 2026-07-31
