@@ -5,10 +5,11 @@
  * Reads each project's AGENTS.md, FEEDBACK.md and FEEDBACK-HISTORY.md when it runs (no copy, no sync job) and prints
  * one line per project: status, standard version, age of the current bet, open and decided
  * feedback items, and the size of AGENTS.md. `--check` also lists gaps that a machine can see
- * for certain (no stamped AGENTS.md, an old standard version, no FEEDBACK.md, no CLAUDE.md
- * import) and exits 1 when any exist. It reports; it never blocks work. Ages, counts and the
- * size of AGENTS.md are context for a reader, not verdicts: a size over the budget prints as a
- * NOTE and does not change the exit code (Jm's rule: numbers are context, not gates).
+ * for certain (no stamped AGENTS.md, an old standard version on a running project, no FEEDBACK.md
+ * unless AGENTS.md says `Feedback: n/a`, a CLAUDE.md that hides AGENTS.md from Claude Code, an
+ * AGENTS.md over twice the size budget) and exits 1 when any exist. It reports; it never blocks
+ * work. Ages and counts are context for a reader, not verdicts; a size between the budget and
+ * twice the budget prints as a NOTE and does not change the exit code.
  *
  * Projects: every non-hidden folder in ~/projects (or --projects-dir) that is a git repo or has
  * a stamped AGENTS.md, plus each --root (the folder itself if it has AGENTS.md, else its
@@ -49,6 +50,8 @@ export { listProjectRefs, type ProjectRef, resolveProjectRef, skillProjectDirs, 
 
 const STAMP_RE = PROJECT_STANDARD_STAMP_RE;
 const TOKEN_BUDGET = 1500;
+/** Over twice the budget is a gap (review 2026-12-13: 3 files at 2.3-3.5x and growing; a note alone did not stop it). */
+const TOKEN_GAP = 2 * TOKEN_BUDGET;
 const TEMPLATE_AGENTS = join(import.meta.dir, "..", "Templates", "AGENTS.md");
 const HANDOFFS_DIR = join(homedir(), ".kaya", "handoffs");
 const DAY_MS = 86_400_000;
@@ -60,12 +63,14 @@ export interface AgentsInfo {
   tokens: number;
   /** Chain prefix from `Chain: <name>-N`, for example "lifeos-loop-"; null if none. */
   chain: string | null;
+  /** True when AGENTS.md says `Feedback: n/a` (comply or explain: a shared repo keeps no feedback files). */
+  feedbackNA: boolean;
 }
 
 export interface LastWork {
   /** YYYY-MM-DD of the newest commit in the folder (any branch) or chain handoff; null if none found. */
   date: string | null;
-  /** True when the newest chain handoff starts with "PAUSED" (a recorded stop, not a silent one). */
+  /** True when the first line of the newest chain handoff carries the word PAUSED (a recorded stop, not a silent one). */
   pausedHandoff: boolean;
 }
 
@@ -86,7 +91,8 @@ export interface ProjectReport {
   isGitRepo: boolean;
   agents: AgentsInfo | null;
   feedback: FeedbackInfo | null;
-  claudeImportsAgents: boolean;
+  /** Claude Code loads AGENTS.md: no CLAUDE.md in the folder (it reads AGENTS.md natively), or CLAUDE.md imports it. */
+  claudeLoadsAgents: boolean;
   lastWork: LastWork;
 }
 
@@ -113,6 +119,7 @@ export function parseAgents(raw: string): AgentsInfo {
     betDate: bet?.[1] ?? null,
     tokens: Math.ceil(raw.length / 4),
     chain: chain?.[1] ?? null,
+    feedbackNA: /^Feedback:\s*n\/a\b/im.test(visible),
   };
 }
 
@@ -151,7 +158,8 @@ export function findLastWork(dir: string, chain: string | null, handoffsDir: str
         readFileSync(newest.p, "utf8")
           .split("\n")
           .find((l) => l.trim() !== "") ?? "";
-      pausedHandoff = /^\s*#*\s*PAUSED\b/i.test(firstLine);
+      // "PAUSED ..." and "# Handoff (PAUSED): ..." both record a stop (form-doc's form, 2026-11-25).
+      pausedHandoff = /\bPAUSED\b/.test(firstLine) || /^\s*#*\s*paused\b/i.test(firstLine);
     }
   }
   dates.sort();
@@ -165,13 +173,13 @@ function parseItems(sectionText: string): FeedbackItem[] {
     const id = block.match(/^###\s+(F-\d+)/)?.[1];
     if (id === undefined) continue;
     const date = (block.split("\n")[0] ?? "").match(/\d{4}-\d{2}-\d{2}/);
-    const outcome = block.match(/\*\*Outcome:\*\*[ \t]*(\S[^\n]*)?/);
-    const outcomeText = outcome?.[1]?.trim() ?? "";
-    items.push({
-      id,
-      date: date?.[0] ?? null,
-      hasOutcome: outcomeText.length > 0 && !outcomeText.startsWith("<"),
+    // "**Outcome:**" and a labelled "**Outcome (2026-12-07, build-19):**" both count; any filled line is enough.
+    const outcomes = [...block.matchAll(/\*\*Outcome(?:\s*\([^)\n]*\))?:\*\*[ \t]*(\S[^\n]*)?/g)];
+    const filled = outcomes.some((m) => {
+      const text = m[1]?.trim() ?? "";
+      return text.length > 0 && !text.startsWith("<");
     });
+    items.push({ id, date: date?.[0] ?? null, hasOutcome: filled });
   }
   return items;
 }
@@ -181,12 +189,21 @@ export function parseFeedback(raw: string, history: string = ""): FeedbackInfo {
   return { open: parseItems(section(raw, "Open")), decided: [...parseItems(section(raw, "Decided")), ...parseItems(stripComments(history))] };
 }
 
-function claudeImportsAgents(dir: string): boolean {
-  const claudePath = join(dir, "CLAUDE.md");
+/**
+ * Does Claude Code load AGENTS.md in this folder? With no CLAUDE.md, CLAUDE.local.md or .claude/CLAUDE.md it reads
+ * AGENTS.md natively; a CLAUDE.md hides AGENTS.md unless it imports it (probe 2026-12-13, Claude Code 2.1.346: no
+ * CLAUDE.md → loaded; a CLAUDE.md without the import → not loaded).
+ */
+function claudeLoadsAgents(dir: string): boolean {
   const agentsPath = join(dir, "AGENTS.md");
-  if (!existsSync(claudePath) || !existsSync(agentsPath)) return false;
-  if (realpathSync(claudePath) === realpathSync(agentsPath)) return true;
-  return /^@AGENTS\.md\s*$/m.test(readFileSync(claudePath, "utf8"));
+  if (!existsSync(agentsPath)) return false;
+  const claudeFiles = [join(dir, "CLAUDE.md"), join(dir, "CLAUDE.local.md"), join(dir, ".claude", "CLAUDE.md")].filter(
+    (f) => existsSync(f),
+  );
+  if (claudeFiles.length === 0) return true;
+  return claudeFiles.some(
+    (f) => realpathSync(f) === realpathSync(agentsPath) || /^@AGENTS\.md\s*$/m.test(readFileSync(f, "utf8")),
+  );
 }
 
 /**
@@ -213,7 +230,7 @@ export function inspectProject(dir: string, handoffsDir: string = HANDOFFS_DIR):
     isGitRepo,
     agents,
     feedback: feedbackRaw === null ? null : parseFeedback(feedbackRaw, readIfExists(join(dirname(fbPath), "FEEDBACK-HISTORY.md")) ?? ""),
-    claudeImportsAgents: claudeImportsAgents(dir),
+    claudeLoadsAgents: claudeLoadsAgents(dir),
     // Only for folders that are projects: the scan also sees plain folders, and git is slow per call.
     lastWork:
       isGitRepo || agents !== null
@@ -250,15 +267,19 @@ export function findGaps(p: ProjectReport, current: number): string[] {
   if (p.agents === null) return ["not on the standard (no AGENTS.md with the project-standard stamp)"];
   if (p.agents.status === "done" || p.agents.status === "cancelled") return [];
   const gaps: string[] = [];
-  if (p.agents.version !== null && p.agents.version < current) gaps.push(`behind: v${p.agents.version} < v${current}`);
-  if (p.feedback === null) gaps.push("no FEEDBACK.md");
-  if (!p.claudeImportsAgents) gaps.push("CLAUDE.md does not import AGENTS.md (Claude Code will not load it)");
+  // A stopped or paused project merges a new version when it restarts, not before (pilot, 2026-12-10).
+  const resting = p.agents.status === "stopped" || p.agents.status === "paused";
+  if (!resting && p.agents.version !== null && p.agents.version < current) gaps.push(`behind: v${p.agents.version} < v${current}`);
+  if (p.feedback === null && !p.agents.feedbackNA) gaps.push("no FEEDBACK.md");
+  if (!p.claudeLoadsAgents) gaps.push("CLAUDE.md does not import AGENTS.md (Claude Code will not load it)");
+  if (p.agents.tokens > TOKEN_GAP)
+    gaps.push(`AGENTS.md is about ${p.agents.tokens} tokens (over twice the budget of about ${TOKEN_BUDGET}; move detail to a linked file)`);
   return gaps;
 }
 
-/** Context for a reader, never a gap: the size of AGENTS.md against the budget. */
+/** Context for a reader, never a gap: an AGENTS.md between the budget and twice the budget. */
 export function findNotes(p: ProjectReport): string[] {
-  if (p.agents === null || p.agents.tokens <= TOKEN_BUDGET) return [];
+  if (p.agents === null || p.agents.tokens <= TOKEN_BUDGET || p.agents.tokens > TOKEN_GAP) return [];
   return [`AGENTS.md is about ${p.agents.tokens} tokens (budget about ${TOKEN_BUDGET}; context, not a gap)`];
 }
 
@@ -271,7 +292,7 @@ export function formatLine(p: ProjectReport, now: Date = new Date()): string {
   const a = p.agents;
   const parts = [`${p.name}: ${a.status ?? "no status"}`, `v${a.version}`];
   parts.push(a.betDate ? `bet ${a.betDate} (${daysSince(a.betDate, now)} d)` : "bet: no date");
-  if (p.feedback === null) parts.push("no FEEDBACK.md");
+  if (p.feedback === null) parts.push(a.feedbackNA ? "feedback n/a" : "no FEEDBACK.md");
   else {
     const open = p.feedback.open;
     const dated = open

@@ -7,7 +7,7 @@ description: The project standard. Each project gets one auto-loaded AGENTS.md (
 
 A **project** is a product Kaya builds for Jm over many sessions, usually a folder in `~/projects/`. This standard is the floor that every project shares. It says WHAT each project makes clear, never HOW to build. A project may add any files and methods it wants.
 
-**Version: v4** (2026-12-08) · Owner: Kaya · **Review: 2026-12-08** (keep, cut, or change; see "Upkeep")
+**Version: v4** (2026-12-08; rules changed at the 2026-12-13 review, starters unchanged) · Owner: Kaya · **Next review: 2027-01-11** (keep, cut, or change; see "Upkeep")
 
 ## Why it exists, and its limits
 
@@ -30,13 +30,14 @@ Copy the starters in `Templates/` once. After that, the project owns its copies 
 
 | File | Holds | Written by | Read by |
 |---|---|---|---|
-| `AGENTS.md` (aim: about 1,500 tokens) | intent in Jm's words, how the real product is judged, current bet, limits, status | the first session; rewritten at each product review | every session, automatically (Codex reads it natively; Claude Code reads it through `CLAUDE.md`) |
-| `CLAUDE.md` | the one line `@AGENTS.md` | the first session | Claude Code |
+| `AGENTS.md` (aim: about 1,500 tokens; over 3,000 is a gap) | intent in Jm's words, how the real product is judged, current bet, limits, status | the first session; rewritten at each product review | every session, automatically (Codex and Claude Code both read it natively) |
+| `CLAUDE.md` (only if the folder needs one) | the line `@AGENTS.md`, plus anything else the project wants | the session that adds it | Claude Code. A `CLAUDE.md` without that line hides `AGENTS.md` from Claude Code (probe 2026-12-13, v2.1.346; Kaya) |
 | `FEEDBACK.md` | Jm's words about the project that wait for a decision, verbatim. Open items only | any session that hears Jm (capture) | every session, at its start |
 | `FEEDBACK-HISTORY.md` | decided items, newest first: Jm's words, the decision, the outcome | the session that decides an item; the product review (outcomes) | no session at its start; search it by number or by words |
 
 - **State** (what happened, what is next) goes in the handoff, not in `AGENTS.md`. **History** goes to git (Kaya, 2026-11-08). **Decided actions that need a person** go to LucidTasks (Jm, 2026-09-19: "these things should have tasks created in lucidtasks").
 - **Public repos:** `AGENTS.md`, `FEEDBACK.md` and `FEEDBACK-HISTORY.md` hold Jm's words. In a public repo, add all three to `.gitignore`. In a private repo, commit them. (Kaya's default, approved by Jm on 2026-11-08.)
+- **Shared repos** (a repo shared with another person): the standard is `AGENTS.md` alone, with the line `Feedback: n/a: shared repo …`; Jm's words about it go in the report, not in a file there. The `n/a` line clears the `--check` gap (Jm, 2026-11-29, kommz: "get rid of feedback and feedback history for this project for now as it is a shared repo with distinct conventions"; "we only need agents.md").
 - **Why a history file, and not git alone** (v3): git keeps only committed states, and a feedback file can stay uncommitted for days (2026-11-25: 3 of 3 live files). An item that is captured and decided between two commits would leave no trace. `Outcome` is also written after the decision. So a decided item moves to `FEEDBACK-HISTORY.md`, and git versions that file too (Kaya, 2026-11-25: from Jm's question, "shoudl their be a feedback history?").
 - **Comply or explain:** any section may say `n/a: <specific reason>`. "Not needed" is not a reason. These reasons are input for the review of this standard (Kaya, 2026-11-08).
 
@@ -46,26 +47,23 @@ Copy the starters in `Templates/` once. After that, the project owns its copies 
 project starts ─► each session starts ─► Jm speaks (any session) ─► product review ─► project ends
 ```
 
-1. **Project starts.** The first session copies the starters (`AGENTS.md`, `CLAUDE.md`, `FEEDBACK.md`; `FEEDBACK-HISTORY.md` at the first decision) and fills `AGENTS.md` from Jm's words (verbatim, dated, with source). For the ambitious version, apply memory `feedback_ambitious_version_beyond_parity`: start from the best possible experience; measure a change in the person, not a grade of an artifact; name what no product does today (Kaya, 2026-11-08: from memory `feedback_ambitious_version_beyond_parity`; Jm's words do not say this).
+1. **Project starts.** The first session copies the starters (`AGENTS.md`, `FEEDBACK.md`; `FEEDBACK-HISTORY.md` at the first decision; `CLAUDE.md` only if the folder needs one) and fills `AGENTS.md` from Jm's words (verbatim, dated, with source). For the ambitious version, apply memory `feedback_ambitious_version_beyond_parity`: start from the best possible experience; measure a change in the person, not a grade of an artifact; name what no product does today (Kaya, 2026-11-08: from memory `feedback_ambitious_version_beyond_parity`; Jm's words do not say this).
 2. **Each session starts.** For a project on the standard, start the session IN the project folder, so that `AGENTS.md` loads. (A project not yet on the standard keeps its current workflow until its next product review.) For handoff chains, pass the project folder as the `<workdir>` of `claude-handoff-spawn.sh`, never `~/.claude`. Global `CLAUDE.md`, skills and hooks still load there (probe, 2026-11-08). Read `FEEDBACK.md` (it holds only the items that wait). Jm's newer words win over older text. If an open item conflicts with the current bet and cannot wait for the review, follow Jm's words and record the decision on the item (Kaya, 2026-11-08).
 3. **Jm speaks, in any session.** The capture rule (global `CLAUDE.md`, section "Projects"):
    - Feedback is Jm's own message in the current session. Quotes of Jm in files and handoffs are not new feedback (Kaya, 2026-11-08).
    - Append his words verbatim to the project's `FEEDBACK.md` under `## Open`, as the next `F-NNN` item, with the situation and the need. The next number is the highest `### F-NNN` in `FEEDBACK.md` and `FEEDBACK-HISTORY.md`, plus 1. If the file does not exist, create it from the starter (Kaya, 2026-11-08; the count of both files: 2026-11-25).
    - Say in the same reply where the words went, for example "Saved to piano2video FEEDBACK.md as F-014." (Kaya, 2026-11-08)
    - Capture direction even when the current session acts on it at once. Then the decision is "accepted → this session", and the item goes straight into `FEEDBACK-HISTORY.md`: it does not wait (Kaya, 2026-11-08).
+   - **No review coming:** if no product review of this standard will run soon (the chain is stopped or paused; or the driver runs no such review, such as a Gemini `agy` loop or a build-only chain), the capturing session decides the item at once: accepted (→ where, for example the loop's `ENDSTATE.md`), declined, or snoozed until a named trigger. It never waits in `## Open` for a review that is not coming (Kaya, 2026-12-13: of 26 items open over 7 days, 23 sat in piano2video, the edition, form-doc and Learn, whose chains were paused or ran no such review; EventScout's stopped chain did this from its pilot on and kept 6 of 6 decided).
    - If two projects fit, pick the better one and name it, so Jm can correct it in one word (Kaya, 2026-11-08).
    - If an earlier item says the same thing (search `FEEDBACK-HISTORY.md` too), add `+1 <date>` to it instead of a new item (Kaya, 2026-11-08).
    - **Words about a method, not about one product,** go once to the feedback file of that method's skill, not into each project's file. For the end-state loops that file is `~/.claude/skills/Automation/EndStateLoop/FEEDBACK.md`. (Kaya, 2026-11-25: 84 of 126 items in four project files were copies of 33 quotes about the loops.)
    - In a Claude Code session, write the item yourself; do not send it through the LifeOS Router. A durable fact about Jm may also go to Auto Memory (Kaya, 2026-11-08).
    - When you capture, do not ask Jm to rate, confirm, or add detail. This limit is about capture only. A project's own review or rating packs are its own method (Kaya, 2026-11-08).
-   - **The doors.** Jm's words reach `FEEDBACK.md` by three doors. All three write the same item format and tell Jm where the words went (Kaya, 2026-11-08: v2, after Jm's "go"):
-     - **Claude Code sessions:** the rule above (global `CLAUDE.md`). The receipt is in the same reply.
-     - **Telegram text and voice:** the LifeOS capture Router label `PROJECT_FEEDBACK` (`skills/Productivity/LifeOS/Capture/Router.ts`) appends the item. The reply says, for example, "Saved your words to piano2video feedback, F-004." If the Router cannot match the project, the remark goes to the Scratch Pad `## Items`, flagged, for the next door.
-     - **Obsidian Scratch Pad:** the daily 09:00 organizer (`skills/Productivity/InformationManager/Workflows/Organize-ScratchPad.md`) routes it by `skills/Productivity/InformationManager/docs/InformationLayout.md` home 5. The receipt is in `~/Desktop/obsidian/Kaya/Routing History/<date>.md`.
-     The Router and the organizer match a project by its folder name, its `# ` title and the `Also called:` line in `AGENTS.md`.
+   - **Other doors** (Kaya, 2026-11-08: v2, after Jm's "go"): the Obsidian Scratch Pad organizer (`skills/Productivity/InformationManager/docs/InformationLayout.md` home 5) and the LifeOS capture Router label `PROJECT_FEEDBACK` also append items, matched by folder name, `# ` title and the `Also called:` line. Review 2026-12-13: in 35 days the Scratch Pad door filed 1 item and the Router door 0; 200 of 201 items came from Claude Code sessions.
 4. **Product review.** Default cadence (Kaya recommendation, approved by Jm 2026-12-08: "all of this is approved. make all changes as you recommend"): a review runs when the default output changes, after 2 units on one gap with no change in the default output, or when Jm's new words arrive; and at least weekly. `AGENTS.md` may set another cadence. The reviewer did not build the last stage. The reviewer judges the real product with default settings (watch it, listen to it, use it; Kaya, 2026-11-08). The review does six things:
    1. Give every open item a decision, and move the whole item to `FEEDBACK-HISTORY.md`, newest first. A session that decides an item between two reviews moves it at once. The decision is one of: accepted (→ where), declined (with a specific reason), snoozed (with a return trigger), or duplicate (of F-xxx). Nothing stays open as a backlog. If a declined idea comes back, it gets a `+1`; the count is a signal (Kaya, 2026-11-08; the move: 2026-11-25).
-   2. Rewrite `## Current bet` (ranked gaps plus "Not now") and date it (Kaya, 2026-11-08).
+   2. Rewrite `## Current bet` (ranked gaps plus "Not now") and date it (Kaya, 2026-11-08). Keep `AGENTS.md` near 1,500 tokens: move rule detail, worked numbers and old decisions into a linked file and leave one line with the link. Over 3,000 tokens is a `--check` gap (Kaya, 2026-12-13: fittwin, intake and roomtwin were at 2.3-3.5x and roomtwin grew from about 1,000 to 5,200 tokens in 10 days while the size was only a note).
    3. Fill `Outcome` on the items in `FEEDBACK-HISTORY.md` whose change shipped, so that Jm sees what his words changed (Kaya, 2026-11-08).
    4. Add one line to `~/.kaya/state/project-standard-friction.md`: `<date> · <project> · <what in the standard helped or hurt, or "none">` (Kaya, 2026-11-08).
    5. Look at the OTHER projects in `ProjectStatus.ts`. If an `active` project shows old "last work", no "newest handoff PAUSED", and no running session of its chain (`claude agents`), it stopped without Jm's word. Check that it is still relevant (point 5). If it is, restart its chain from its newest handoff (`claude-handoff-spawn.sh`; the usage guard applies); if you doubt it, pause it as point 5 says. Name it in your report to Jm either way. The age is context, not a rule: judge it with the project's own state (Kaya, 2026-11-08).
@@ -85,7 +83,7 @@ bun ~/.claude/skills/Development/ProjectStandard/Tools/ProjectStatus.ts --check 
 bun ~/.claude/skills/Development/ProjectStandard/Tools/ProjectStatus.ts --root <dir> # also scan <dir>
 ```
 
-The tool reads the files when you run it; it keeps no copy. It lists every git repo in `~/projects/*` (a repo without a stamped `AGENTS.md` shows as "not on the standard"), every folder there with the `project-standard:` stamp in `AGENTS.md`, every skill folder in `~/.claude/skills/<category>/` with an `AGENTS.md` (LifeOS), and each `--root`. Git worktrees are skipped. Each line shows "last work": the newest commit in the folder (any branch) or the newest handoff of the chain on the `Chain:` line, plus "newest handoff PAUSED" when that handoff records a stop. It reports; it never blocks work. The numbers are context: an old "current bet" date may be fine, and an `AGENTS.md` over the size budget prints as a NOTE, not a gap.
+The tool reads the files when you run it; it keeps no copy. Gaps: not on the standard; behind the current version (running projects only; a stopped or paused project merges at its restart); no `FEEDBACK.md` (unless `Feedback: n/a`); a `CLAUDE.md` that hides `AGENTS.md`; `AGENTS.md` over 3,000 tokens. It lists every git repo in `~/projects/*` (a repo without a stamped `AGENTS.md` shows as "not on the standard"), every folder there with the `project-standard:` stamp in `AGENTS.md`, every skill folder in `~/.claude/skills/<category>/` with an `AGENTS.md` (LifeOS), and each `--root`. Git worktrees are skipped. Each line shows "last work": the newest commit in the folder (any branch) or the newest handoff of the chain on the `Chain:` line, plus "newest handoff PAUSED" when that handoff records a stop. It reports; it never blocks work. The numbers are context: an old "current bet" date may be fine, and an `AGENTS.md` between 1,500 and 3,000 tokens prints as a NOTE, not a gap.
 
 Run it when Jm asks for the status of his projects, and at each product review (Kaya, 2026-11-08).
 
@@ -95,7 +93,7 @@ Do this at the project's next product review, never in the middle of a stage (Ka
 1. Write `AGENTS.md` from the project's current alignment doc. Copy Jm's words verbatim, and keep the order of the ranked gaps exactly. Keep the old doc as history: link it from `AGENTS.md` and do not delete it.
 2. Create `FEEDBACK.md`. Put any of Jm's words that still wait for a decision under `## Open`; words that have a decision go to `FEEDBACK-HISTORY.md`. Look in the alignment doc, in the project's review or listen packs, and in its open LucidTasks tasks (search by project name and folder path).
 3. For each open LucidTasks task of the project: if it waits on Jm's words, link it from the `FEEDBACK.md` item. If its work is done or superseded, close it with an outcome.
-4. Add `CLAUDE.md` with the line `@AGENTS.md`.
+4. If the folder has a `CLAUDE.md`, add the line `@AGENTS.md` to it. With no `CLAUDE.md`, add none.
 5. Make every path in the handoff absolute (old handoffs assume `~/.claude` as the working folder). Then, from the next spawn on, pass the project folder as `<workdir>`.
 6. Run `ProjectStatus.ts --check`. The project must show the current version (see "Version" above) with no gaps.
 
@@ -103,21 +101,22 @@ Do this at the project's next product review, never in the middle of a stage (Ka
 
 - **Owner:** Kaya. Change the standard only because of friction lines or Jm's words. Record each change in "Changes" below, with its reason. Raise the version on any change to the starters. A project that is behind merges the new version at its next review (Kaya, 2026-11-08).
 - **Delete unused sections.** At each review of this standard, delete any section that no project decision used (Kaya, 2026-11-08).
-- **Review on 2026-12-08** (LucidTasks task). Keep, cut, or change it by these measures (Kaya, 2026-11-08):
+- **Review 1 ran on 2026-12-13: change** (keep the core; full numbers: `~/.kaya/state/project-standard-review-20261213.md`). Its numbers are the baseline for the next review on **2027-01-11** (LucidTasks task). Keep, cut, or change by these measures (Kaya, 2026-11-08; baselines and M5's count: Kaya, 2026-12-13):
 
-  | # | Measure | Target |
-  |---|---|---|
-  | M1 | times Jm repeats a direction he already gave | 0 |
-  | M2 | share of Jm's feedback items that get a decision within one review | 90% or more |
-  | M3 | days from Jm's words to a product change he can see | measured, and falling |
-  | M4 | new projects that get `AGENTS.md` in session 1, with no reminder | all |
-  | M5 | product change per session | not lower than before |
-  | M6 | size of `AGENTS.md` | about 1,500 tokens or less |
+  | # | Measure | Target | Baseline (2026-12-13) |
+  |---|---|---|---|
+  | M1 | times Jm repeats a direction he already gave | 0 | 2 (11-30 and 12-08, "nothing waits for Jm"; it was first given 11-09) |
+  | M2 | share of Jm's feedback items (older than 7 days) decided within 7 days | 90% or more | 77-84% (134-145 of 173) |
+  | M3 | days from Jm's words to the dated `Outcome` | measured, and falling | median 0, max 12 (45 dated); only 77 of 163 decided items have any Outcome |
+  | M4 | new projects that get `AGENTS.md` in session 1, with no reminder | all | 3 of 3 |
+  | M5 | share of build units that changed the default output, from the product-review reports | not lower | not measured: no baseline was taken on 2026-11-08; the next review counts it |
+  | M6 | size of `AGENTS.md` | about 1,500 tokens or less | 2 of 9 under, 2 at about 1,520, 5 over (1,788-5,222) |
 
 - **Kill steps** (if the measures did not move): delete this skill folder, the "Projects" section of `~/.claude/CLAUDE.md`, the project-standard line in `skills/Automation/Handoff/SKILL.md`, and the row in `skills/Development/SKILL.md`. The project files stay as plain notes and do no harm (Kaya, 2026-11-08).
 
 ## Changes
 
+- 2026-12-13 · v4 (starters unchanged) · **Review 1: change.** (1) No review coming: the capturing session decides the item (point 3). (2) `AGENTS.md` over 3,000 tokens is a gap, and the review moves detail into a linked file (point 4 job 2, tool). (3) `CLAUDE.md` is optional: Claude Code reads `AGENTS.md` natively when the folder has no `CLAUDE.md` (probe on v2.1.346), and a `CLAUDE.md` without `@AGENTS.md` is the gap. (4) Shared repos keep `AGENTS.md` alone; `Feedback: n/a` clears the gap. (5) Tool fixes: a labelled `**Outcome (date):**` counts; a `# Handoff (PAUSED): …` first line counts as PAUSED; a stopped or paused project is not "behind"; test fixtures follow the starter version (6 tests had failed since the v4 bump). (6) The Telegram/voice and Scratch Pad doors shrink to one line (1 item in 35 days). Reasons: the measures (M2 77-84%, M6 5 of 9 over budget) and friction lines 2026-11-29 (kommz × 3, roomtwin) and 2026-11-30 (roomtwin), plus pilot finding 1 (`~/.kaya/state/project-standard-pilot-verification-20261210.md`). Source: Jm, 2026-11-08, "proceed with your recommendation" (the plan that set this review).
 - 2026-12-08 · **v4** · The `AGENTS.md` starter adds "Check without Jm" (the build bar, with outside truth; Success stays the purpose) and the event-based review cadence; point 4 cadence and job 7 (rule tags, Kaya rules older than 30 days re-checked); point 5 restart check drops "used"; every rule line carries a source tag (CLAUDE.md "Rules and their source"). Reason: Jm 2026-12-08, "all of this is approved. make all changes as you recommend", after the rules audit (`~/.kaya/state/rules-audit-20261208/`). A project on v3 merges v4 at its next product review.
 - 2026-12-07 · v3 (starters unchanged) · **F-008 unified playbook (Reuse Scan, Measure Cap, 5s UX Inputs, Legacy Board Archival, Driver Sync).** Updated point 4 job 6 with mandatory Stage-Start Reuse Scan (`> 300` custom lines / before Slice 1), `<= 1/3` measure-only slice cap, `<= 5`-second human UX inputs distinguished from synthetic automated tests, and driver-switch `AGENTS.md` sync. Source: Jm, 2026-12-07 15:07 PST: `"proceed making all changes from adjusted playbook starting with high-priority items"` (EndStateLoop F-008).
 - 2026-12-07 · v3 (starters unchanged) · **Step back before you rank.** Point 4 gets job 6: an error budget by stage, the reuse question per gap, a comparison of approaches after 2 units on one gap with no default change, held-out cases only at a review, and a bar that does not hold later slices. Reason: roomtwin stalled on unseen rooms (5 of 6 bar checks failed on kokko and rooms 7-8; 3 units on the top 3 gaps on 2026-12-07 changed no product output), while its custom wall draft grew to 1,588 lines and the layout model named in its 11-29 research was never tried. Build-N chains do not run the EndStateLoop gate, so its re-plan rule never fired. Source: Jm, 2026-12-07: "is there an issue in our looping that is leading to this stalling behavior?" then "yes. approved" (EndStateLoop F-007).
