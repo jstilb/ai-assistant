@@ -10,7 +10,7 @@ BOARD=<the "Board:" path from your start file or AGENTS.md>
 
 ## At the start of each session
 
-1. Read your start file or handoff, then the project's `AGENTS.md`, then `FEEDBACK.md` (it holds only the items that wait; do not read `FEEDBACK-HISTORY.md` at start). Then `bun $S show $BOARD --last 2`: the last status updates.
+1. Read your start file or handoff, then the project's `AGENTS.md`, then `FEEDBACK.md` and `~/.claude/skills/Automation/EndStateLoop/FEEDBACK.md` (Jm's words in force; they outrank this workflow). Then `bun $S show $BOARD --last 2`: the last status updates.
 2. `~/.claude/bin/loop-usage-guard.sh --chain <your name>`. Exit 3: SKILL.md, "The weekly-usage stop".
 3. `bun $T show $BOARD` and read the newest 3 `RESULT.md` files of closed units.
 4. Stop the previous orchestrator session and every idle builder or examiner (Handoff skill, "When you are the next session"). First check that their results are out of their job folders: `claude stop` deletes them.
@@ -69,6 +69,7 @@ Jm reads every loop on one private page: https://claude.ai/artifact/HYZQ2KKQxtwp
 Each post gives the project's driver numbers (the measured bars of its current bet, e.g. the edition's v1 bars met, R28 must-seat items seated) with `--number "<label>|<now>|<before>|<bar>"` (repeat; at most 8). Plain labels, no row or unit codes. The page shows them, and the claim audit of each closed unit (`facts.closed[].audit`, from `Board.ts unit-audit`), under "Moving toward the end state?" (Jm form-doc F-029, 2026-11-24).
 
 **At each wake: Jm's feedback first.**
+*Retired 2026-12-14 (ProjectStandard v5): the page is no longer a feedback door. If a board chain restarts, skip steps 1-3 below and step 0 above; Jm's words reach a chain by message and live in `FEEDBACK.md` as dated lines.*
 1. Read the page's feedback for your project with one ArtifactData call: `{action:"query", url:"<the page above>", collection:"feedback", query:{where:[["project","==","<project>"]]}}`. Give no `out_dir` (a save folder held a session 8.5 h on 2026-11-19). No documents: nothing is new.
 2. A document is new when its id is in no `- **Page item:**` line of `FEEDBACK.md` or `FEEDBACK-HISTORY.md`. Write each new one yourself to `FEEDBACK.md` under `## Open`, as the next `F-NNN` (ProjectStandard, point 3): Jm's words verbatim, the situation, the need, and the line `- **Page item:** <document id>`. Then tell the page with ArtifactData `set`: collection `receipts`, `doc_id` = the document id, data `{project, feedback: <document id>, by: <your name>, at: <time from date>, ref: "F-NNN", file: <path>}`. The page then shows "received by <you> · saved as F-NNN". The edition keeps its feedback files in its tracker worktree.
 3. Act on each item in this wake, as on any open item: Jm's newer words win. Answer it in your next post with `--answer "F-NNN=<what you did, or your decision and why>"`. The tool finds the item in `FEEDBACK.md` or in `FEEDBACK-HISTORY.md` beside it; give `--feedback-file <path of FEEDBACK.md>` when the file is outside the project folder. An item that you answered is decided: add its decision line and move the whole item to `FEEDBACK-HISTORY.md` in the same wake (ProjectStandard, point 4). Words about the loop method, not about this product, go once to `~/.claude/skills/Automation/EndStateLoop/FEEDBACK.md`, not into the project's file.

@@ -5,7 +5,7 @@ Put a project on the end-state loop: write its scoreboard, its examiner brief an
 ## Before you start
 
 - The project has an end state in Jm's words or approved by Jm (`AGENTS.md` "Intent", an ALIGNMENT file, `FEEDBACK.md`). If it has none, stop and ask Jm for it: do not write one for him.
-- Read `FEEDBACK.md` (it holds only the items that wait).
+- Read the project's `FEEDBACK.md` and the all-loop `FEEDBACK.md` in this skill folder (Jm's words in force; they outrank every plan).
 - If a loop already runs on the project, do not change its files. Send it messages.
 
 ## Steps
@@ -34,7 +34,7 @@ Put a project on the end-state loop: write its scoreboard, its examiner brief an
 
 8. **Start or convert the loop.**
    - New loop: write the start file from `Templates/OrchestratorStart.md` to `~/.kaya/handoffs/<date>-<project>-orch-1.md` and start it: `~/.claude/bin/claude-handoff-spawn.sh <project>-orch-1 <file> <project folder>`.
-   - A live chain: send it one message with Jm's words, the board path and this skill's path. It changes role at its next handoff: its successor is `<project>-orch-1`. Record Jm's words in the project's `FEEDBACK.md`.
+   - A live chain: send it one message with Jm's words, the board path and this skill's path. It changes role at its next handoff: its successor is `<project>-orch-1`. His words go in the project's `FEEDBACK.md` by its header rule; with a live chain, the chain adds the line.
    - Add the line `Board: <absolute path>` to the project's `AGENTS.md` at its next product review (or ask the loop to do it).
 
 9. **Run the first exam** (Exam workflow, mode "baseline"): the examiner takes every `claimed` row. Report the board to Jm: `Board.ts show <board>`.

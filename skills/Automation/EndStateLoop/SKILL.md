@@ -52,7 +52,7 @@ The page is a copy of the record on disk next to the board (`status/`; `Workflow
 
 ## Rules
 
-Jm's words (sources: `~/.claude/CLAUDE.md`, each project's `FEEDBACK.md`):
+Jm's words (in force: `FEEDBACK.md` in this folder for all loops and each project's `FEEDBACK.md`; they outrank these rules, which cite them):
 - No row waits on Jm. "why can't we test the end state without me? none of the end state is unverifiable … do not take the easy way out" (2026-11-09). Jm does the final check only.
 - No use is measured or reported during the build: "i am not using edition or learn until they are completed. so they need to stop trying to measure usage. this was stated directly a while back. same goes for all projects at this time" (2026-11-18, F-030). The end state's use-based final check is read only at Jm's final test.
 - No limit claim without a test. Before "cannot", "not reachable", "blocked" or "no data" (in a report, a contract, a wait or a handoff lesson), name the test and its result; else write "not tested" (Jm, 2026-11-09: "none of the end state is unverifiable").
@@ -83,6 +83,7 @@ Kaya's design rules (change them with evidence):
 - **The weekly-usage stop.** `~/.claude/bin/loop-usage-guard.sh --chain <your session name>`: the orchestrator at the start of each session; a builder or an examiner before each slice or batch of model calls. There is no earlier line: below the limit, work as usual. At exit 3, the orchestrator saves, writes a PAUSED handoff, starts nothing, reports and stops (a build-tier stop ends at the weekly reset and the chain resumes then with no word from Jm; a pause that Jm ordered, and the 60 % and 75 % tiers, resume only on his word); a builder or an examiner commits and pushes what is done, writes `RESULT.md` or its report with the steps left, reports and stops (Kaya, 2026-11-18: usage guard).
 - **No permission prompts** (builder, examiner): a prompt hangs a background session. Do not run `rm`: move a file to `~/.Trash`, or leave scratch in your job tmp. If a command is refused, take another way; do not run it again (Kaya, 2026-11-18).
 - **Rows that need Jm (2026-11-18 ~17:0x, verbatim):** "no rows should be added that need work from me until all other rows have been completed" (Learn F-029, edition F-033, form-doc F-019). Setup adds no row whose work or test needs Jm (taps, opens, filming, ratings, labels, a Takeout) to any board until every other row is proven; Learn's proposed D1 row (edition carries Learn's target, one tap starts a session) was not added. (memory file `project_endstate_loop_pattern_20261109.md`, line 33)
+- **3-hour Loop Progress Auditor (`STEER.md`):** Registry at `~/.kaya/state/loop-audits/projects.json` (4 active loops by default; managed via `loop-pulse.py`). If `<state>/STEER.md` exists, honor its course-correction (subordinate to `FEEDBACK.md`) before picking the next unit and move it to `~/.Trash` once its `Retire when` exit check passes or 2-unit expiry elapses (Kaya, approved by Jm 2026-12-14: "yes, 3 hrs is great, and these 4 loops for now").
 
 ## Workflow Announcement
 
@@ -146,5 +147,5 @@ Commands and tool usage: `Reference/QUICK-REFERENCE.md`. Templates: `Templates/U
 
 ### Feeds Into
 - Each project's `SCOREBOARD.json` and `FEEDBACK.md`; LucidTasks parent task of the project.
-- `FEEDBACK.md` in this folder: Jm's words about the loop method itself, one time (ProjectStandard, point 3). A project's file gets only words about that product.
-- The status page (https://claude.ai/artifact/HYZQ2KKQxtwphAwRGs8kXb): a fourth door for Jm's project feedback (ProjectStandard, point 3), in the same item format.
+- `FEEDBACK.md` in this folder: Jm's words in force for all loops, one dated line each; every loop session reads it with its project's file (ProjectStandard v5, point 3). A project's file gets only words about that product.
+- The status page (https://claude.ai/artifact/HYZQ2KKQxtwphAwRGs8kXb): status posts only. It is no longer a door for feedback: its `feedback` collection held 0 documents on 2026-12-14 (ProjectStandard v5).

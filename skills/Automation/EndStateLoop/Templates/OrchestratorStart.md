@@ -1,7 +1,7 @@
 # Handoff: <project>-orch (session <n> → <n+1>), <date via `date`>
 
 Board: <absolute path of SCOREBOARD.json>
-Status page: https://claude.ai/artifact/HYZQ2KKQxtwphAwRGs8kXb (`Tools/Status.ts`; read Jm's feedback at each wake, post after each close: `Workflows/Legacy/Orchestrate.md`, section "Status page")
+Status page: https://claude.ai/artifact/HYZQ2KKQxtwphAwRGs8kXb (`Tools/Status.ts`; post after each close: `Workflows/Legacy/Orchestrate.md`, section "Status page")
 FEEDBACK file: <absolute path; give it to `Status.ts post --feedback-file` when it is not <project folder>/FEEDBACK.md>
 App links: <what `--app` gives: where Jm opens the product; the tool carries it forward>
 
