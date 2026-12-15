@@ -1,12 +1,12 @@
-<!-- project-standard: v4 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
+<!-- project-standard: v5 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
 # <Project name>
 
 Status: active · since <YYYY-MM-DD>
 <!-- active | paused (<reason>) | done | cancelled, each with a date -->
 Also called: <other names Jm uses for it, comma-separated, for example "p2v, piano videos">
-<!-- The capture Router matches Jm's Telegram and voice remarks to a project by these names. -->
+<!-- Sessions match Jm's words to a project by these names. -->
 Folder: <absolute path> · Chain: <chain-name>-N · State: the newest handoff in ~/.kaya/handoffs/ (not this file)
-Feedback: ./FEEDBACK.md (read it at session start; decided items are in ./FEEDBACK-HISTORY.md, which no session reads at start) (Kaya, 2026-11-25)
+Feedback: ./FEEDBACK.md = Jm's words in force; read it and `~/.claude/skills/Automation/EndStateLoop/FEEDBACK.md` first: they outrank this file, and their header is the rule (hear, apply, check) (Kaya recommendation, approved by Jm 2026-12-14: "just do it for claude for now")
 
 ## Intent
 <!-- Jm's words decide. Label any line that is Kaya's proposal (Kaya, 2026-11-08). -->
@@ -14,8 +14,7 @@ Feedback: ./FEEDBACK.md (read it at session start; decided items are in ./FEEDBA
 - **Success = a change in that person:** <what they can do, or how their day is different; not a grade of an artifact; this is the purpose and Jm's final check> (Kaya, 2026-11-08: from memory `feedback_ambitious_version_beyond_parity`; Jm's words do not say this)
 - **Check without Jm:** <the build bar: a check with truth from outside the product that a session runs without Jm, on real-world stand-ins> (Kaya recommendation, approved by Jm 2026-12-08: "all of this is approved. make all changes as you recommend")
 - **Ambitious version:** <the best possible experience; what no product does today> (Kaya, 2026-11-08)
-- **Jm's words** (verbatim, dated, with source; Kaya, 2026-11-08):
-  > "<quote>" (Jm, <YYYY-MM-DD>, <where>)
+- **Jm's words:** in `./FEEDBACK.md`. This file cites them by date, for example (Jm, <YYYY-MM-DD>), and never copies Kaya text under his name (Kaya, 2026-12-14)
 
 ## How we judge the real product
 - **What the reviewer opens:** <the real output with default settings: the video, the app on the phone, the page>

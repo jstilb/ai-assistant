@@ -2,9 +2,10 @@
 /**
  * ProjectStatus.ts — status and gap check for projects on the project standard.
  *
- * Reads each project's AGENTS.md, FEEDBACK.md and FEEDBACK-HISTORY.md when it runs (no copy, no sync job) and prints
- * one line per project: status, standard version, age of the current bet, open and decided
- * feedback items, and the size of AGENTS.md. `--check` also lists gaps that a machine can see
+ * Reads each project's AGENTS.md and FEEDBACK.md when it runs (no copy, no sync job) and prints
+ * one line per project: status, standard version, age of the current bet, the lines of Jm's words in
+ * force and the tokens a session reads for them (v5 words file; an unmigrated v4 inbox prints as
+ * "old inbox"), and the size of AGENTS.md. `--check` also lists gaps that a machine can see
  * for certain (no stamped AGENTS.md, an old standard version on a running project, no FEEDBACK.md
  * unless AGENTS.md says `Feedback: n/a`, a CLAUDE.md that hides AGENTS.md from Claude Code, an
  * AGENTS.md over twice the size budget) and exits 1 when any exist. It reports; it never blocks
@@ -32,7 +33,7 @@
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { kayaHomePath } from "../../../../lib/core/KayaHome.ts";
 import {
   listProjectRefs,
@@ -74,15 +75,13 @@ export interface LastWork {
   pausedHandoff: boolean;
 }
 
-export interface FeedbackItem {
-  id: string;
-  date: string | null;
-  hasOutcome: boolean;
-}
-
 export interface FeedbackInfo {
-  open: FeedbackItem[];
-  decided: FeedbackItem[];
+  /** Lines of Jm's words in force: `YYYY-MM-DD · "…"` lines under `## Words` (standard v5). */
+  words: number;
+  /** About how many tokens a session reads for the file at its start (header included). */
+  tokens: number;
+  /** True while the file is still the v4 inbox (`### F-NNN` items or an `## Open` section); it moves at the project's next review. */
+  inbox: boolean;
 }
 
 export interface ProjectReport {
@@ -166,27 +165,16 @@ export function findLastWork(dir: string, chain: string | null, handoffsDir: str
   return { date: dates[dates.length - 1] ?? null, pausedHandoff };
 }
 
-function parseItems(sectionText: string): FeedbackItem[] {
-  const items: FeedbackItem[] = [];
-  const blocks = sectionText.split(/^(?=###\s+F-\d+)/m).filter((b) => /^###\s+F-\d+/.test(b));
-  for (const block of blocks) {
-    const id = block.match(/^###\s+(F-\d+)/)?.[1];
-    if (id === undefined) continue;
-    const date = (block.split("\n")[0] ?? "").match(/\d{4}-\d{2}-\d{2}/);
-    // "**Outcome:**" and a labelled "**Outcome (2026-12-07, build-19):**" both count; any filled line is enough.
-    const outcomes = [...block.matchAll(/\*\*Outcome(?:\s*\([^)\n]*\))?:\*\*[ \t]*(\S[^\n]*)?/g)];
-    const filled = outcomes.some((m) => {
-      const text = m[1]?.trim() ?? "";
-      return text.length > 0 && !text.startsWith("<");
-    });
-    items.push({ id, date: date?.[0] ?? null, hasOutcome: filled });
-  }
-  return items;
-}
-
-/** Decided items live in FEEDBACK-HISTORY.md (standard v3); a `## Decided` section of an older FEEDBACK.md still counts. */
-export function parseFeedback(raw: string, history: string = ""): FeedbackInfo {
-  return { open: parseItems(section(raw, "Open")), decided: [...parseItems(section(raw, "Decided")), ...parseItems(stripComments(history))] };
+/**
+ * Standard v5 (2026-12-14): FEEDBACK.md holds Jm's words in force, one dated line each, under `## Words`. There are
+ * no items, decisions or outcomes to count; the tokens it costs every session are the number that matters.
+ */
+export function parseFeedback(raw: string): FeedbackInfo {
+  const visible = stripComments(raw);
+  const words = section(raw, "Words")
+    .split("\n")
+    .filter((l) => /^\d{4}-\d{2}-\d{2}\s+·/.test(l.trim())).length;
+  return { words, tokens: Math.ceil(raw.length / 4), inbox: /^###\s+F-\d+/m.test(visible) || /^##\s+Open\s*$/m.test(visible) };
 }
 
 /**
@@ -229,7 +217,7 @@ export function inspectProject(dir: string, handoffsDir: string = HANDOFFS_DIR):
     dir,
     isGitRepo,
     agents,
-    feedback: feedbackRaw === null ? null : parseFeedback(feedbackRaw, readIfExists(join(dirname(fbPath), "FEEDBACK-HISTORY.md")) ?? ""),
+    feedback: feedbackRaw === null ? null : parseFeedback(feedbackRaw),
     claudeLoadsAgents: claudeLoadsAgents(dir),
     // Only for folders that are projects: the scan also sees plain folders, and git is slow per call.
     lastWork:
@@ -294,15 +282,8 @@ export function formatLine(p: ProjectReport, now: Date = new Date()): string {
   parts.push(a.betDate ? `bet ${a.betDate} (${daysSince(a.betDate, now)} d)` : "bet: no date");
   if (p.feedback === null) parts.push(a.feedbackNA ? "feedback n/a" : "no FEEDBACK.md");
   else {
-    const open = p.feedback.open;
-    const dated = open
-      .map((i) => i.date)
-      .filter((d): d is string => d !== null)
-      .sort();
-    const first = dated[0];
-    const oldest = first !== undefined ? ` (oldest ${daysSince(first, now)} d)` : "";
-    const outcomes = p.feedback.decided.filter((i) => i.hasOutcome).length;
-    parts.push(`open ${open.length}${oldest}`, `decided ${p.feedback.decided.length} (outcome ${outcomes})`);
+    const f = p.feedback;
+    parts.push(f.inbox ? `old inbox (~${f.tokens} tok)` : `words ${f.words} (~${f.tokens} tok)`);
   }
   parts.push(`~${a.tokens} tok`);
   const w = p.lastWork;

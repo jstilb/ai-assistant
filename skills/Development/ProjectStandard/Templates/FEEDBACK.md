@@ -1,16 +1,11 @@
-<!-- project-standard: v4 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
-# Feedback: <Project name>
+<!-- project-standard: v5 · ~/.claude/skills/Development/ProjectStandard/SKILL.md -->
+# Jm's words in force: <Project name>
 
-Jm's words about this project that wait for a decision (rule: `~/.claude/CLAUDE.md`, section "Projects").
-This file holds open items only. When an item gets a decision, move the whole item to `FEEDBACK-HISTORY.md` in this folder, newest first.
-The next number is the highest `### F-NNN` in this file and in `FEEDBACK-HISTORY.md`, plus 1.
-If Jm repeats an item, add `+1 <YYYY-MM-DD>` to that item (here or in the history) instead of a new one.
+These words outrank `AGENTS.md`, `ENDSTATE.md`, the backlog and every brief. This file holds Jm's words only: no item numbers, decisions or Kaya text. History is in git (and, for items before 2026-12-14, in the frozen `FEEDBACK-HISTORY.md`). Words for all loops are in `~/.claude/skills/Automation/EndStateLoop/FEEDBACK.md`; read both files first. (Kaya recommendation, approved by Jm 2026-12-14: "just do it for claude for now")
 
-## Open
+1. **Hear.** If Jm's own message changes this project's goal, bar, limits or order, add one line under `## Words`: `YYYY-MM-DD · "his exact words" · about: what he looked at and what his words refer to`, clear enough that a later reader cannot misread them. Take the date from `$(date)`. If the new words change an older line, replace that line in the same edit. Check the quote with `grep -F`. In the same reply, tell Jm where the words are and what they replaced. Write nothing for a question, for a "yes" to a plan (tag the plan line `(Kaya, approved by Jm YYYY-MM-DD: "yes")`), or for an order that you finish now. Stop, pause and resume go on the `Status:` line of `AGENTS.md`. Use the scope that Jm named: this project, or all loops. If a live chain owns this project, only that chain commits here: send it his words, and it adds the line.
+2. **Apply.** A plan line that makes work wait for Jm, stop, shrink or skip must cite his words that say so. If it cannot, it is a Kaya rule, and it yields to the words here. Safety gates stay hard: deploys, spending, new accounts, messages to other people, and any destructive, outward or irreversible action (`~/.claude/CLAUDE.md` "Security Rules"). Only Jm's explicit words open one, and only for the action they name (for example "you deploy these things" opens that project's deploys); a reading that only seems to loosen a gate opens nothing.
+3. **Check.** At each product review, a session that did not build compares the plan and the real product with every line here. Its report opens with one line: `Words: <n> checked · broken: <which> · not yet met: <which>`. A broken word is gap 1. When the product meets an ask, remove its line and name the evidence in the commit. A standing rule leaves only on Jm's words.
 
-<!-- Item format:
-### F-001 · <YYYY-MM-DD> · <session name or id>
-- **Jm (verbatim):** "<words>"
-- **Situation:** <what Jm was doing or looking at>
-- **Need:** <the problem under the words, separate from any fix he proposed>
--->
+## Words
+
