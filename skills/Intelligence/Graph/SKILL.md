@@ -176,10 +176,9 @@ the edge type that linked it (e.g. `modifies: src/index.ts`).
 bun skills/Intelligence/Graph/Tools/Analyzers/RelationInferrer.ts
 ```
 
-(AgentMetacognitionBridge — `--synthesize`/`--context`/`--analyze` — was deleted
-2026-07-10: it never emitted pattern/goal nodes and its MemoryStore insight
-writes had no reader. The weekly `learning-weekly-digest` cron that replaced it
-was itself deleted 2026-09-30 per Jm.)
+(AgentMetacognitionBridge — `--synthesize`/`--context`/`--analyze` — no longer
+exists. The weekly `learning-weekly-digest` cron that replaced it was deleted per
+Jm, 2026-09-30.)
 
 ### Maintenance
 
@@ -203,8 +202,8 @@ bun skills/Intelligence/Graph/Tools/GraphPersistence.ts --load
 6. Report stats via voice notification
 
 (The former Weekly/Monthly synthesis workflows — AgentMetacognitionBridge
-pattern export and deep-analysis snapshots — were retired 2026-07-10 with the
-`graph-weekly-synthesis` cron — its yaml was deleted outright; there is no `jobs.retired/` record.)
+pattern export and deep-analysis snapshots — and the `graph-weekly-synthesis`
+cron no longer exist; there is no `jobs.retired/` record.)
 
 ## Integration Points
 
@@ -297,7 +296,7 @@ bun skills/Intelligence/Graph/Tools/GraphQuerier.ts list --type decision --tags 
 - [ ] Graph diff (compare snapshots)
 - [ ] Export to Neo4j or other graph databases
 - [ ] GraphQL API for external tools
-- [x] ~~Merge with KnowledgeGraph~~ — decided against (ontology ruling D5, 2026-09-21): the Obsidian vault graph was renamed `Intelligence/VaultGraph` and stays a separate skill
+- [x] ~~Merge with KnowledgeGraph~~ — decided against (ontology ruling D5): the Obsidian vault graph was renamed `Intelligence/VaultGraph` and stays a separate skill
 
 ## References
 
