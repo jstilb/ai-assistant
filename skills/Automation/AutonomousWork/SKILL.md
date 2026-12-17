@@ -9,7 +9,7 @@ This skill is now a small library. It does not run work.
 
 **The real engine is the LucidTasks autonomous executor** (`skills/Productivity/LucidTasks/Tools/executor/executor.ts`, launchd `com.kaya.cron.autonomous-executor`, 19:00 daily). To have Kaya do work, give a LucidTask `disposition=autonomous`. See `Commands/work.md` and `skills/Productivity/LucidTasks/SKILL.md`.
 
-The old Spec Executor (Lane B) — WorkOrchestrator, HeadlessWorkDriver, CompletionPipeline, SkepticalVerifier, LiveVerifier, prompts and workflows — was deleted on 2026-11-05 (Jm: "we only really use the autonomous executor"). The nightly job `autonomous-work-nightly` was retired with it. It processed 0 items in 32 runs after 2026-10-05.
+The old Spec Executor (Lane B) — WorkOrchestrator, HeadlessWorkDriver, CompletionPipeline, SkepticalVerifier, LiveVerifier, prompts and workflows — and the nightly job `autonomous-work-nightly` no longer exist (Jm, 2026-11-05: "we only really use the autonomous executor").
 
 ## What is left
 
