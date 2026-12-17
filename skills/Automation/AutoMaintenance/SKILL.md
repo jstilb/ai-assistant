@@ -19,7 +19,7 @@ Autonomous system maintenance that fixes-not-reports, escalates critical finding
 
 | Trigger | Workflow | Schedule |
 |---------|----------|----------|
-| `/maintenance daily` | `--tier daily` | 8am daily |
+| `/maintenance daily` | `--tier daily` | 02:30 daily (manifest `maintenance-daily.yaml`) |
 | `/maintenance weekly` | `--tier weekly` | Full weekly (includes daily) |
 | `/maintenance monthly` | `--tier monthly` | Full monthly (includes daily + weekly) |
 | `/maintenance status` | Show last run times and health summary | Manual |
@@ -82,9 +82,9 @@ every tier below except `weekly-cleanup`. Job definitions live as manifest
 yaml in `MEMORY/daemon/cron/manifests/` and execute via `bin/run-cron-job.ts`.
 
 Daily maintenance runs only via `com.kaya.cron.maintenance-daily`
-(`manifests/maintenance-daily.yaml`). There are no `kaya-daily.sh`,
-`kaya-weekly-*.sh` or `kaya-monthly-*.sh` crontab scripts: launchd manifest
-jobs cover that work.
+(`manifests/maintenance-daily.yaml`). There are no `kaya-daily.sh` or
+`kaya-monthly-*.sh` crontab scripts, and `bin/kaya-weekly-mon.sh` runs only the
+`weekly-cleanup` tier (below): launchd manifest jobs cover the rest.
 
 **Live triggers by tier:**
 
@@ -98,11 +98,8 @@ jobs cover that work.
 | `monthly-skills` | launchd, first Friday 08:00 | `com.kaya.cron.maintenance-monthly-skills` |
 | `monthly-reports` | launchd, first Saturday 08:00 | `com.kaya.cron.maintenance-monthly-reports` |
 
-Weekly wisdom synthesis (formerly `kaya-weekly-tue.sh`'s second step) no
-longer exists: the deterministic wisdom-frame pipeline was deleted
-2026-07-09 (frames were retired 2026-05-02; CLAUDE.md and auto-memory are
-the canonical home for behavioral rules). `graph-weekly-synthesis`
-(Tue 09:00) still runs the Graph bridge and learning-context refresh.
+No weekly wisdom-synthesis job and no `graph-weekly-synthesis` job exist.
+CLAUDE.md and auto-memory are the canonical home for behavioral rules.
 
 **Verification:**
 ```bash
