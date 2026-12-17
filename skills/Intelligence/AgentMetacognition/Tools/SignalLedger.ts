@@ -2,8 +2,8 @@
 /**
  * SignalLedger — Append qualified signals to JSONL files
  *
- * Enforces quality gate before writing. Writers: IssueTrace/IssueLearningBridge
- * (dev-issues.jsonl). The signal files are read by Graph ingesters and
+ * Enforces quality gate before writing. Writers: none since IssueTrace (the
+ * dev-issues.jsonl writer) was deleted 2026-12-16. The signal files are read by Graph ingesters and
  * on-demand AgentMetacognition runs (the weekly learning-weekly-digest cron
  * that also read them was deleted 2026-09-30), not by a deterministic cursor
  * pipeline — the weekly

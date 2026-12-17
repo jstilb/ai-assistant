@@ -23,13 +23,13 @@ AgentMetacognition sits **on top of MemoryStore** to synthesize knowledge from:
 | Searches memory | Connects to TELOS goals |
 | Storage layer | Intelligence layer |
 
-## What happened to wisdom-frame synthesis (2026-07-09)
+## What happened to wisdom-frame synthesis
 
 The deterministic weekly pipeline (`SynthesisOrchestrator`, `PatternExtractor`,
 `FrameWriter`, `FrameImpactTracker`, `StateManager`, `KnowledgeSynthesizer`,
 `CronHealthMonitor`/`ChangeDetector`) was **deleted**, not simplified:
 
-- Wisdom-frame session injection was retired 2026-05-02 (commit `b23008d68`):
+- Wisdom-frame session injection is retired:
   **CLAUDE.md and auto-memory are the canonical home for behavioral rules.**
   The pipeline kept producing frames nothing consumed.
 - Its judgment was keyword-bucket counting (`confidence = occurrences/signals ×
@@ -66,7 +66,7 @@ but nothing writes new frames.
 | **ExternalEnricher** | Pull from Obsidian, apply Fabric | `bun Tools/ExternalEnricher.ts --search "topic"` |
 | **EstimationCapture** | Weekly estimate-vs-actual capture from LucidTasks into the signals ledger | `bun Tools/EstimationCapture.ts` |
 | **LearningPulseAppender** | Append Learning Pulse to briefings (pure utility) | _library only_ |
-| **SignalLedger** | Quality-gated append of learning signals to `MEMORY/LEARNING/SIGNALS/` | _library only_ (used by IssueTrace/IssueLearningBridge) |
+| **SignalLedger** | Quality-gated append of learning signals to `MEMORY/LEARNING/SIGNALS/` | _library only_ (no writer since IssueTrace was deleted 2026-12-16) |
 | **SignalQualityGate** | Classify signals real/noise — deterministic bands, LLM for the ambiguous mid-band | `bun Tools/SignalQualityGate.ts --test-fixtures` |
 
 ## Workflow Routing
@@ -87,18 +87,14 @@ but nothing writes new frames.
 - **Fabric** (`skills/Intelligence/Fabric/`) - Analysis patterns
 
 ### Feeds In
-- **IssueTrace/IssueLearningBridge** appends dev-issue signals via `SignalLedger`
+- **IssueTrace/IssueLearningBridge** appended dev-issue signals via `SignalLedger` until IssueTrace was deleted (2026-12-16); no writer remains
 - **Rating hooks** (`ExplicitRatingRecord`, `SessionRatingRecord`) append to `ratings.jsonl` directly
 
 ### Scheduled
-- None. `learning-weekly-digest` (Tue 09:00, agent-mode; it replaced the
-  retired `graph-weekly-synthesis` 2026-07-10) was deleted 2026-09-30 per Jm.
-  It ran `EstimationCapture.ts`, read the last 7 days of
-  `MEMORY/LEARNING/SIGNALS/*`, sent a proposals-only digest, and refreshed the
-  estimation-calibration wisdom frame's numbers — those numbers no longer
-  auto-refresh; run `EstimationCapture.ts` manually when needed.
-  (LearningContextProvider was deleted with the old cron — its report parser
-  had been schema-mismatched since 2026-03, and nothing read its output.)
+- None. The `learning-weekly-digest` cron was deleted per Jm (2026-09-30);
+  `graph-weekly-synthesis` and `LearningContextProvider` no longer exist either.
+  The estimation-calibration wisdom frame's numbers no longer auto-refresh;
+  run `EstimationCapture.ts` manually when needed.
 
 ## Related Documentation
 
