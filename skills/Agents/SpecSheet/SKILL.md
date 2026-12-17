@@ -5,14 +5,11 @@ description: Library backing the automated spec-generation pipeline (QueueRouter
 
 # SpecSheet — Spec-Pipeline Support Library
 
-**As of 2026-07-02, the interactive `/specsheet` workflows (CreateSpec, QuickSpec,
+**This skill has no interactive workflows** (no CreateSpec, QuickSpec,
 SpecFromDescription, LucidTasksSpecSheet, AnalyzeSpec, IdealEndState, GroundedIdeal,
-GenerateVisionDiagram, ValidateSpec, TestStrategy) are retired.** An audit found only
-175 of this skill's ~6,385 markdown lines actually reached the live pipeline — the
-rest was a parallel, disconnected interactive path. Spec generation for real work now
-lives entirely in the automated **QueueRouter spec-pipeline**
-(`skills/Automation/QueueRouter/Tools/SpecPipelineRunner.ts`); the grill/research
-front end is the **grill flow** (`skills/Automation/QueueRouter/Workflows/GrillTask.md`).
+GenerateVisionDiagram, ValidateSpec or TestStrategy). Spec generation lives in the
+automated **QueueRouter spec-pipeline** (`skills/Automation/QueueRouter/Tools/SpecPipelineRunner.ts`);
+the grill/research front end is the **grill flow** (`skills/Automation/QueueRouter/Workflows/GrillTask.md`).
 See `/queuerouter` and `/grilling`.
 
 ## What Survives Here (live pipeline consumers)
@@ -31,17 +28,16 @@ workflows that remain (out of scope for this deletion sweep) — the former is s
 routed to for ad hoc implementation-ready specs, the latter for human-procedure docs.
 Both are separate from the automated pipeline above.
 
-## What Was Deleted (2026-07-02)
+## Retired Workflows
 
-Interactive spec workflows retired — spec generation for real work lives in the
-QueueRouter pipeline now, not in interview-driven `/specsheet` chat commands.
-
-Removed: `Workflows/{CreateSpec,QuickSpec,SpecFromDescription,LucidTasksSpecSheet,
+Spec generation for real work lives in the QueueRouter pipeline, not in
+interview-driven `/specsheet` chat commands. These no longer exist:
+`Workflows/{CreateSpec,QuickSpec,SpecFromDescription,LucidTasksSpecSheet,
 AnalyzeSpec,IdealEndState,GroundedIdeal,GenerateVisionDiagram,ValidateSpec,
 TestStrategy}.md`, `Tools/{SpecRouter,VisionSpecIndex}.ts`,
-`Templates/VisionTiers/{GroundedIdeal,SolarpunkVision}.md`, and the always-pass
-`validateUICompleteness` stub in `Tools/SpecValidator.ts` (its keyword checks had
-already moved to the LLM spec-quality judge in `SpecPipelineRunner.judgeSpecQuality`).
+`Templates/VisionTiers/{GroundedIdeal,SolarpunkVision}.md`, and the
+`validateUICompleteness` stub in `Tools/SpecValidator.ts` (the LLM spec-quality
+judge in `SpecPipelineRunner.judgeSpecQuality` does those checks).
 
 ## Pointers
 
