@@ -29,7 +29,7 @@ Counts are non-test `.ts` files that import the tool (`git grep` on `lib/`, `ski
 | NotificationService | KayaUpgrade (4), QueueRouter, InteriorDesign, LucidTasks (3 each), AgentMonitor (2) |
 | ConfigLoader | lib/core (6), Browser, VoiceInteraction (2 each), AutonomousWork, VaultGraph |
 | CachedHTTPClient | VoiceInteraction (6), ContentAggregator, MoodBoard, UnixCLI, KayaUpgrade, JobSearch, DailyBriefing (2 each) |
-| MemoryStore | lib/core, QueueRouter, AutonomousWork, KayaUpgrade (2 each), AgentMonitor, Evals, LucidTasks, IssueTrace |
+| MemoryStore | lib/core, QueueRouter, AutonomousWork, KayaUpgrade (2 each), AgentMonitor, Evals, LucidTasks |
 | OutputPathResolver | lib/core only (no skill imports it) |
 
 Skills that this table once listed (OSINT, Recon, ContinualLearning, _RALPHLOOP, DigitalMaestro, Prompting) no longer exist.
