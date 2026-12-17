@@ -92,9 +92,7 @@ User: "Eval the JobSearch skill"
 
 ## Retired Capability: Batch/Ecosystem Skill Evaluation
 
-Batch/ecosystem-wide evaluation across all skills at once is **retired, not revived**. That capability
-lived in `BatchEvalOrchestrator.ts`, inside the (now-deleted) `SkillAudit` skill — last ran 2026-03-27,
-zero invocations (manual or cron) since. It was deleted along with the rest of `SkillAudit` on 2026-07-31
-per `plans/audits/remediation/theme3-createskill-evalsplit-skillaudit.md` (decision A1). CreateSkill's own
-single-skill manual eval workflows (`EvalSkill`/`CompareSkill`/`OptimizeDescription`) are unaffected — they
-never depended on the batch orchestrator and continue to work exactly as before.
+Batch/ecosystem-wide evaluation across all skills at once is **retired, not revived**. `BatchEvalOrchestrator.ts`
+and the `SkillAudit` skill no longer exist (decision A1 in
+`plans/audits/remediation/theme3-createskill-evalsplit-skillaudit.md`). CreateSkill's own single-skill
+manual eval workflows (`EvalSkill`/`CompareSkill`/`OptimizeDescription`) never depended on them and still work.
