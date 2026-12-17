@@ -20,7 +20,7 @@ The problems it targets:
 
 The limits, from research (every rule below follows from them):
 - **Only facts an agent cannot infer.** Context files raise cost by over 20% and do not generally raise task success; they help with non-standard facts (Gloaguen et al., 2026, arXiv 2602.11988). So `AGENTS.md` holds Jm's intent, bar, current bet and limits. No repo overview and no stack notes (Kaya, 2026-11-08).
-- **In the path, or dead.** `AgentProjectSetup` (23 files, 89 tests) had zero uses in 5 weeks and was deleted on 2026-02-26. So the standard acts only at points that every session already passes (Kaya, 2026-11-08).
+- **In the path, or dead.** `AgentProjectSetup` (23 files, 89 tests) had zero uses in 5 weeks and was deleted. So the standard acts only at points that every session already passes (Kaya, 2026-11-08).
 - **No gates.** A mandated checklist with no real use changed nothing (Ontario, 2014). Nothing here blocks work. Reports are loud; work goes on (Kaya, 2026-11-08).
 - **The product, not the process.** "The process is not the thing" (Bezos, 2016). Judge a project by its real product, never by how well it follows this file (Kaya, 2026-11-08).
 
@@ -123,7 +123,7 @@ Do this at the project's next product review, never in the middle of a stage (Ka
 - 2026-11-08 · v1 · Created. Source: Jm, 2026-11-08 ("proceed with your recommendation"), after a first-principles analysis with three research sweeps (agent project methods, why templates live or die, feedback tracking). Plan, evidence and sources: `~/.kaya/state/project-standard-v1-plan.md`.
 - 2026-11-08 · v1 (starters unchanged) · Jm asked whether the change affected the running loops. Scoped four rules so that it does not: the start-folder rule applies only to a project with `AGENTS.md`; capture counts only Jm's own message in the session; "do not ask Jm to rate" is about capture only (rating packs stay); the `AGENTS.md` size is a note, not a gap (Learn's file had been trimmed to 1,499 tokens to pass). The move steps now cover open LucidTasks tasks and absolute handoff paths.
 
-## Gotchas moved from memory (2026-11-29)
+## Gotchas
 
 - **Project data.** Each project's data lives in its own gitignored project folder, never in `~/.kaya`; never commit media; loops delete stage scratch media and report project disk size (Jm, 2026-11-04: "the videos themselves shouldn't be committed. … moved out of Kaya and into projects of their own"; scratch cleanup and size report: Kaya, 2026-11-04). Evidence: memory file `feedback_project_data_lives_in_its_project.md`.
 
@@ -131,14 +131,14 @@ Do this at the project's next product review, never in the middle of a stage (Ka
 
 *Applies to v4 inbox files only (the Gemini-driven projects until they move; v5 files have no `## Open`).*
 
-*Reading a project's FEEDBACK.md `## Open` with sed -n '/## Open/,/## /p' prints nothing: the intro line names `## Open`, so the range closes at once → false 'Open is empty' (Learn loops 17-18, 11-09; a review was misbriefed)*
+*Reading a project's FEEDBACK.md `## Open` with sed -n '/## Open/,/## /p' prints nothing: the intro line names `## Open`, so the range closes at once → false 'Open is empty'*
 
-On 2026-11-09 learn-loop-18 read `FEEDBACK.md` with `sed -n '/## Open/,/## /p'` and saw only the header. The intro line ("Every session reads `## Open`") starts the range, and the real `## Open` line ends it, so the 3 open items (F-006, F-007, and Jm's new F-008) never printed. The learn-loop-17 handoff also said "Open empty". I told product review 8 "Open is empty", so its first ranking ignored F-008 (Jm: "why does a trial need me? … test the end state without me") and I had to send it a correction.
+`sed -n '/## Open/,/## /p' FEEDBACK.md` prints only the header. The intro line ("Every session reads `## Open`") starts the range, and the real `## Open` line ends it, so the open items never print.
 
 **Why:** a range that matches its own start line, or one that the intro text names, gives an empty read that looks like "no feedback". Jm's newest words are the input that outranks everything; a false "empty" hides them.
 
-**How to apply:** read Open with an anchored range that ends on the next h2 only: `awk '/^## Open$/{p=1;next} /^## /{p=0} p' FEEDBACK.md`, or Read the file's first 60 lines. Count the `### F-` items and state the count. Before a product review, re-read Open right before writing the brief (Jm may add words mid-session; F-008 landed during review 8). Never copy "Open empty" from a handoff without reading it (Kaya, 2026-11-09: learn-loop-18 incident). Related: [[feedback-verify-end-state-without-jm]], [[feedback-loop-product-review-cadence]].
+**How to apply:** read Open with an anchored range that ends on the next h2 only: `awk '/^## Open$/{p=1;next} /^## /{p=0} p' FEEDBACK.md`, or Read the file's first 60 lines. Count the `### F-` items and state the count. Before a product review, re-read Open right before writing the brief (Jm may add words mid-session). Never copy "Open empty" from a handoff without reading it (Kaya, 2026-11-09: learn-loop-18 incident). Related: [[feedback-verify-end-state-without-jm]], [[feedback-loop-product-review-cadence]].
 
-**Write side (2026-11-10, endstate-setup-4):** inserting a new item "before the first `### F-` after `## Open`" puts it under `## Decided` when Open is empty (the orchestrator had moved F-008/F-009 out; edition F-010 landed in Decided until edition-orch-4 moved it, 2bc9175). Insert right after the `## Open` header block (its intro lines), then re-read Open with the anchored awk and check that the new id is in it (Kaya, 2026-11-10).
+**Write side:** inserting a new item "before the first `### F-` after `## Open`" puts it under `## Decided` when Open is empty. Insert right after the `## Open` header block (its intro lines), then re-read Open with the anchored awk and check that the new id is in it (Kaya, 2026-11-10).
 
-**Stale-source trap (same day):** I told Jm the edition's proven work was "not live" from its 09:19 handoff and board notes; the deploys had landed at 09:38-09:47. Before a "not live / not deployed" claim, read the newest evidence (the unit's `shipped` field, deploy logs, the runner's commit), not a handoff written before them (Kaya, 2026-11-10).
+**Stale-source trap:** a handoff or board note written before a deploy still says "not live" after the deploy lands. Before a "not live / not deployed" claim, read the newest evidence (the unit's `shipped` field, deploy logs, the runner's commit), not a handoff written before them (Kaya, 2026-11-10).
