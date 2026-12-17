@@ -1,6 +1,6 @@
 ---
 name: Agents
-description: Designer Briefs and spec-pipeline support (screen-inventory parsing, UX/UI structural validation, grill research directives) backing the automated QueueRouter spec-pipeline. USE WHEN agents, multi-agent, the algorithm, optimize, spec-pipeline gating, screen inventory coverage, grill directive generation, OR agent orchestration.
+description: Designer Briefs and spec-pipeline support (screen-inventory parsing, UX/UI structural validation, grill research directives) backing the automated QueueRouter spec-pipeline. USE WHEN debugging spec-pipeline UX/UI gating, screen inventory coverage, grill directive generation, OR editing the designer briefs.
 ---
 
 # Agents

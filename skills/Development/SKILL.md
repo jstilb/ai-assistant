@@ -22,7 +22,6 @@ Software development tools — covering skill creation scaffolding, CLI tool gen
 | **PRD** | prd, write a prd, product requirements document, /prd, capture this as a prd, turn this into a prd, requirements doc, spec from context | `Development/PRD/SKILL.md` |
 | **ProjectStandard** | new project, start a project, set up a project, jm feedback about a project, capture project feedback, product review, project status, status of my projects, move a project to the standard, the agents file for a project | `Development/ProjectStandard/SKILL.md` |
 | **Prototype** | the user wants to sanity-check whether a state model, logic feels right, or explore what a ui should look like | `Development/Prototype/SKILL.md` |
-| **RecallPlan** | recall last plan, what plans did i write, list my plans, find a plan, resume a plan, show me plan x, which plan was that | `Development/RecallPlan/SKILL.md` |
 | **ReverseSpec** | reverse spec, reverse-engineer a spec, spec this skill, spec this hook, spec this module, rebuild-from-scratch spec, spec coverage, which modules lack specs, stale specs, cross-spec analysis, find redundancies across skills, spec contradictions, spec synergies, spec sweep | `Development/ReverseSpec/SKILL.md` |
 | **SetupMattPocockSkills** | setupmattpocockskills | `Development/SetupMattPocockSkills/SKILL.md` |
 | **TDD** | tdd, test driven development, red green refactor, write tests first, vertical slice, tracer bullet, integration tests, behavior tests, public interface tests | `Development/TDD/SKILL.md` |
