@@ -111,13 +111,13 @@ See `Examples/` for sample outputs:
 
 **History (permanent):** `~/.claude/History/research/YYYY-MM/YYYY-MM-DD_[topic]/`
 
-## Gotchas moved from memory (2026-11-29)
+## Gotchas
 
 ### feedback_research_agent_cites_verbatim_but_misattached (memory file feedback_research_agent_cites_verbatim_but_misattached.md)
 
 *Research subagents' quotes pass a verbatim page check (~98%) but some are attached to the wrong claim; screen cue-quote support, not only quote existence*
 
-In the form-doc E5 rubric (2026-11-18, 4 Sonnet research agents, 285 quotes), a curl + text-match check found 279 quotes verbatim on their pages, yet a support review found 8 cue-quote mismatches in 52 faults (for example "You should hear a thud and not a slap" cited for "bent arm at contact"; a thumb-grip quote cited for "reaching"). Agents also wrote non-visible cues ("most serving errors come from poor tosses") and misread one fault name.
+A curl + text-match check finds almost all research-agent quotes verbatim on their pages, yet a support review finds some attached to the wrong claim (for example "You should hear a thud and not a slap" cited for "bent arm at contact"). Agents also write cues that are not visible ("most serving errors come from poor tosses") and misread names.
 
 **Why:** a verbatim check proves the quote exists, not that it supports the claim; an examiner draw of citations checks only existence, so the mismatch survives every automatic gate.
 
