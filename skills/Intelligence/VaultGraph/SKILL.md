@@ -9,9 +9,6 @@ Navigate and explore the Obsidian vault as a connected knowledge graph rather th
 
 Built on a general-purpose graph abstraction that Obsidian sits on top of. All outputs are text-based and concept-first.
 
-> **STALE STATE FILES — ACTION REQUIRED (flagged 2026-03-24 by pipeline-eval):**
-> - `MEMORY/State/knowledge-graph.json` (1.9MB) — built 2026-02-12, TTL=24h, **40+ days stale**. Regenerate via the VaultGraph build workflow.
-> - `MEMORY/State/semantic-index.json` (6.9MB) — built 2026-02-07, no TTL field, **45+ days stale**. Regenerate via SemanticIndexer.ts rebuild.
 ## Setup
 
 Configure the Obsidian vault path before using any KnowledgeGraph tools. Use one of the following methods:
